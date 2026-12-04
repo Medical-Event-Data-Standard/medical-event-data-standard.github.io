@@ -105,7 +105,7 @@ const parseVocabulary = (key: string, cell: unknown): VocabularyCell | null => {
 const presentBlock = (value: unknown): JsonObject | null =>
   isObject(value) && value.present !== false ? value : null;
 
-/** Reduces a supported (schema version 1 or 2) document to the numbers the page charts. */
+/** Reduces a supported (schema version 1, 2 or 3) document to the numbers the page charts. */
 export function normalizeStats(doc: JsonObject): EtlStats {
   const counts = doc.counts;
   const perSubject = doc.per_subject;
@@ -177,6 +177,8 @@ export function normalizeStats(doc: JsonObject): EtlStats {
       uniqueCodes: normalizeDistribution(dig(perSubject, 'n_unique_codes')),
       spanDays: normalizeDistribution(dig(perSubject, 'span_days')),
       eventsPerDay: normalizeDistribution(dig(perSubject, 'measurements_per_day')),
+      followUpDays: normalizeDistribution(dig(perSubject, 'follow_up_days')),
+      ageYears: normalizeDistribution(dig(perSubject, 'age_years')),
     },
     codeMetadata,
     concentration,

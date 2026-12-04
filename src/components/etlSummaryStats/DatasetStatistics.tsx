@@ -3,6 +3,8 @@ import { Alert, Box, FormControlLabel, Paper, Switch, Typography, useMediaQuery 
 import { usePluginData } from '@docusaurus/useGlobalData';
 import Heading from '@theme/Heading';
 import {
+  AGE_FOLLOW_UP_METRICS,
+  type AgeFollowUpMetric,
   type Axis,
   type AxisScale,
   type AxisScales,
@@ -23,6 +25,7 @@ import {
   codeTailChart,
   coverageChart,
   datasetName,
+  ageFollowUpChart,
   depthBreadthChart,
   formatDate,
   formatPercent,
@@ -77,6 +80,7 @@ export const SECTIONS = {
   depth: { id: 'depth-breadth', title: 'Depth vs. breadth' },
   perSubject: { id: 'per-subject', title: 'How much data each subject has' },
   pace: { id: 'pace', title: 'Pace of events' },
+  ageFollowUp: { id: 'age-follow-up', title: 'Age and follow-up' },
   coverage: { id: 'record-coverage', title: 'Record coverage' },
   tail: { id: 'code-tail', title: 'How long the tail of codes is' },
   vocabularies: { id: 'vocabularies', title: 'Mapping to vocabularies' },
@@ -114,7 +118,7 @@ const valueAxisSentence = (log: boolean): string =>
     : 'The axis is linear, from zero.';
 
 /** The charts whose logarithmic axes can be switched to linear. */
-type ScaledChart = 'size' | 'depth' | 'perSubject' | 'pace' | 'tail';
+type ScaledChart = 'size' | 'depth' | 'perSubject' | 'pace' | 'ageFollowUp' | 'tail';
 
 /** Below this width the summary table stacks each dataset's cells, each after its heading, rather than scrolling. */
 const STACKED = '@media (max-width: 599.95px)';
@@ -324,6 +328,7 @@ export default function DatasetStatistics(): React.JSX.Element {
   const liveState = useLiveStats(data);
   const [includeDemo, setIncludeDemo] = useState(true);
   const [perSubjectMetric, setPerSubjectMetric] = useState<PerSubjectMetric>('events');
+  const [ageFollowUpMetric, setAgeFollowUpMetric] = useState<AgeFollowUpMetric>('followUpDays');
   const [breadth, setBreadth] = useState<BreadthMeasure>('subjects');
   const [bubbleSize, setBubbleSize] = useState<BreadthMeasure>('uniqueCodes');
   const [missingCodes, setMissingCodes] = useState<MissingCodesView>('share');
@@ -350,6 +355,10 @@ export default function DatasetStatistics(): React.JSX.Element {
     [entries, perSubjectMetric, scales.perSubject]
   );
   const pace = useMemo(() => paceChart(entries, scales.pace?.x), [entries, scales.pace]);
+  const ageFollowUp = useMemo(
+    () => ageFollowUpChart(entries, ageFollowUpMetric, scales.ageFollowUp?.x),
+    [entries, ageFollowUpMetric, scales.ageFollowUp]
+  );
   const coverage = useMemo(() => coverageChart(entries), [entries]);
   const datasetLabels = useMemo(() => allEntries.map(entry => entry.label), [allEntries]);
   const shownLabels = useMemo(() => entries.map(entry => entry.label), [entries]);
@@ -568,6 +577,56 @@ export default function DatasetStatistics(): React.JSX.Element {
         table={pace.table}
       >
         {pace.figure && <Plot figure={pace.figure} label={`${PACE_LABEL}, box chart per dataset`} />}
+      </ChartSection>
+
+      <ChartSection
+        {...SECTIONS.ageFollowUp}
+        description={
+          <>
+            {ageFollowUpMetric === 'followUpDays' ? (
+              <>
+                How long each dataset observed its subjects: each subject&apos;s follow-up, the days from
+                their earliest to their latest timed event, as <code>per_subject.follow_up_days</code> in a
+                stats file gives it. Unlike the record span above, it leaves out birth and death records, so
+                that birth dates and registry deaths don&apos;t stretch it. A subject whose events all share
+                one time has a follow-up of zero.
+              </>
+            ) : (
+              <>
+                How old each dataset&apos;s subjects were: each subject&apos;s age in years halfway through
+                their follow-up, counted from their birth record, as <code>per_subject.age_years</code> in a
+                stats file gives it. Subjects without a birth record have no age and aren&apos;t counted. Ages
+                of 90 or more are counted as 90, as HIPAA&apos;s Safe Harbor method requires, so a percentile
+                of 90 means 90 or older.
+              </>
+            )}{' '}
+            <code>meds_summary_stats</code> writes both from stats schema version 3 on, so files written by
+            earlier versions don&apos;t have them. Each box runs from the 25th to the 75th percentile of
+            subjects, with the median marked inside, and the whiskers reach the 5th and 95th percentiles. The
+            datasets are ranked by their median.
+            {ageFollowUp.figure ? ` ${valueAxisSentence(isLog('ageFollowUp', ageFollowUp))}` : ''}
+          </>
+        }
+        controls={[
+          <MetricToggle
+            key="metric"
+            label="Measure"
+            options={AGE_FOLLOW_UP_METRICS}
+            value={ageFollowUpMetric}
+            onChange={setAgeFollowUpMetric}
+          />,
+          ...scaleToggles('ageFollowUp', ageFollowUp),
+        ]}
+        notes={ageFollowUp.notes}
+        skipped={ageFollowUp.skipped}
+        table={ageFollowUp.table}
+      >
+        {ageFollowUp.figure && (
+          <Plot
+            figure={ageFollowUp.figure}
+            label={`${(AGE_FOLLOW_UP_METRICS.find(m => m.key === ageFollowUpMetric) as { axis: string }).axis}, box chart per dataset`}
+          />
+        )}
       </ChartSection>
 
       <ChartSection
