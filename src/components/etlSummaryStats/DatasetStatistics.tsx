@@ -600,10 +600,10 @@ export default function DatasetStatistics(): React.JSX.Element {
                 of 90 means 90 or older.
               </>
             )}{' '}
-            <code>meds_summary_stats</code> writes both from stats schema version 3 on, so files written by
-            earlier versions don&apos;t have them. Each box runs from the 25th to the 75th percentile of
-            subjects, with the median marked inside, and the whiskers reach the 5th and 95th percentiles. The
-            datasets are ranked by their median.
+            <code>meds_summary_stats</code> writes both from version 0.1.0 (stats schema version 3) on, so
+            files written by earlier versions don&apos;t have them. Each box runs from the 25th to the 75th
+            percentile of subjects, with the median marked inside, and the whiskers reach the 5th and 95th
+            percentiles. The datasets are ranked by their median.
             {ageFollowUp.figure ? ` ${valueAxisSentence(isLog('ageFollowUp', ageFollowUp))}` : ''}
           </>
         }

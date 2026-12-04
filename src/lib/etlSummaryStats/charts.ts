@@ -1109,8 +1109,8 @@ export const AGE_FOLLOW_UP_METRICS: {
 /**
  * Who the datasets' subjects are and how long they were observed: each subject's follow-up
  * (`per_subject.follow_up_days`) or their age at its middle (`per_subject.age_years`), drawn as boxes from the
- * published quantiles like `perSubjectChart`, ranked by median. `meds_summary_stats` writes both from stats schema
- * version 3 on. Follow-ups run from hours in an ICU to decades in a registry, so their axis is logarithmic unless
+ * published quantiles like `perSubjectChart`, ranked by median. `meds_summary_stats` writes both from version 0.1.0
+ * (stats schema version 3) on. Follow-ups run from hours in an ICU to decades in a registry, so their axis is logarithmic unless
  * `scale` is linear; ages are always on a linear axis. Ages of 90 or more count as 90, and a note names the datasets
  * where a drawn percentile reaches that cap.
  */
@@ -1120,7 +1120,7 @@ export function ageFollowUpChart(
   scale: AxisScale = 'log'
 ): ChartModel {
   const meta = AGE_FOLLOW_UP_METRICS.find(m => m.key === metric) as (typeof AGE_FOLLOW_UP_METRICS)[number];
-  const written = `which meds_summary_stats writes from stats schema version 3 on.`;
+  const written = `which meds_summary_stats writes from version 0.1.0 on.`;
   const missing = `Its stats file has no per-subject ${meta.noun} (per_subject.${meta.field}), ${written}`;
   const model = distributionChart(
     entries,

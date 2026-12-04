@@ -298,7 +298,7 @@ describe('DatasetStatistics', () => {
     expect(ageFollowUp.getByText('Big, Demo')).toBeInTheDocument();
     expect(
       ageFollowUp.getByText(
-        /per_subject\.follow_up_days\), which meds_summary_stats writes from stats schema/
+        /per_subject\.follow_up_days\), which meds_summary_stats writes from version 0\.1\.0 on/
       )
     ).toBeInTheDocument();
     expect(ageFollowUp.queryByText(/The axis is/)).not.toBeInTheDocument();

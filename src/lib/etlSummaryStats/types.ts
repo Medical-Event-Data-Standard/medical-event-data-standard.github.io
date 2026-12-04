@@ -12,11 +12,12 @@ export const ETL_SUMMARY_STATS_PLUGIN = 'etl-summary-stats';
 
 /**
  * The `stats_schema_version`s of `meds_summary_stats` documents that the page knows how to read: 1, written by
- * versions 0.0.1 to 0.0.3, 2, written by versions 0.0.4 and 0.0.5, and 3, written by later versions. For the fields
- * the page reads, version 2 adds `per_subject.measurements_per_day`, withholds quantiles that would depend on the
- * smallest or largest value (see `Distribution`), and counts only non-blank descriptions in
+ * versions 0.0.1 to 0.0.3, 2, written by versions 0.0.4 and 0.0.5, and 3, written from version 0.1.0 on. For the
+ * fields the page reads, version 2 adds `per_subject.measurements_per_day`, withholds quantiles that would depend on
+ * the smallest or largest value (see `Distribution`), and counts only non-blank descriptions in
  * `code_metadata.n_with_description`. Version 3 adds `per_subject.follow_up_days` and `per_subject.age_years`,
- * withholds more quantiles, and rounds means; the page draws no means, so it reads version 3 as it reads version 2.
+ * withholds a quantile unless at least `min_numeric_cell_size` values lie beyond it on each side, and rounds every
+ * mean and standard deviation; the page draws no means, so it reads the other fields as in version 2.
  */
 export const SUPPORTED_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3];
 

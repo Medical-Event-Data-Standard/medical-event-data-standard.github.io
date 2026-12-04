@@ -928,10 +928,10 @@ describe('ageFollowUpChart', () => {
   });
   const NO_FOLLOW_UP =
     'Its stats file has no per-subject follow-up (per_subject.follow_up_days), which meds_summary_stats ' +
-    'writes from stats schema version 3 on.';
+    'writes from version 0.1.0 on.';
   const NO_AGE =
     'Its stats file has no per-subject age (per_subject.age_years), which meds_summary_stats writes from ' +
-    'stats schema version 3 on.';
+    'version 0.1.0 on.';
 
   it("draws each subject's follow-up as boxes from the quantiles, ranked by median, on a log axis", () => {
     const icu = entryWith('ICU', 300, {
@@ -1038,7 +1038,7 @@ describe('ageFollowUpChart', () => {
         label: 'Old file, Null',
         reason:
           'Their stats files have no per-subject age (per_subject.age_years), which meds_summary_stats writes ' +
-          'from stats schema version 3 on.',
+          'from version 0.1.0 on.',
       },
       {
         label: 'Few',
