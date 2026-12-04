@@ -34,8 +34,34 @@ repos:
         label: MIMIC-IV demo
         variant: demo
 
-# The Stanford datasets (EHRSHOT and INSPECT) are not shown on the page. INSPECT has no ecosystem entry to leave out.
+# EHRSHOT's ecosystem entry (som-shahlab/ehrshot-benchmark) publishes no stats file; its stats are under local_files.
 exclude:
   - som-shahlab/ehrshot-benchmark
 
-local_files: []
+# EHRSHOT and INSPECT: OMOP_MEDS conversions of the OMOP CDM 5.3.1 tables that Stanford publishes on Redivis. The
+# files' dataset.json names the CDM ("OMOP") and its release date, not the dataset, so the name and version are set
+# here. `dataset.omop_meds.midnight_decisions` is left out of both files: it is OMOP_MEDS's dataset.json passed
+# through, with exact row counts per column and type concept, which meds_summary_stats does not suppress.
+local_files:
+  - path: static/data/etl_summary_stats/ehrshot_full_summary_stats.json
+    label: EHRSHOT
+    variant: full
+    dataset_name: EHRSHOT
+    dataset_version: '3.2'
+    note: >-
+      Written by meds_summary_stats 0.1.0 (stats schema 3, default suppression: min_cell_size 20,
+      min_numeric_cell_size 20) from an OMOP_MEDS 0.7.0 conversion (`meds-extract-run spec=OMOP`,
+      OMOP_VERSION=5.3, midnight_is_unknown_time=auto) of EHRSHOT v3.2's OMOP tables
+      (https://stanford.redivis.com/datasets/53gc-8rhx41kgt, DOI 10.57761/0gv9-nd83). The same build as the
+      EHRShot-OMOP dataset in MEDS-DEV (Medical-Event-Data-Standard/MEDS-DEV#392).
+  - path: static/data/etl_summary_stats/inspect_full_summary_stats.json
+    label: INSPECT
+    variant: full
+    dataset_name: INSPECT
+    dataset_version: '1.2'
+    note: >-
+      Written by meds_summary_stats 0.1.0 (stats schema 3, default suppression: min_cell_size 20,
+      min_numeric_cell_size 20) from an OMOP_MEDS 0.7.0 conversion (`meds-extract-run spec=OMOP`,
+      OMOP_VERSION=5.3, midnight_is_unknown_time=auto, prefer_source=true) of INSPECT EHR v1.2's OMOP tables
+      (https://stanford.redivis.com/datasets/dzc6-9jyt6gapt, DOI 10.57761/ak51-d519). The same build as the
+      INSPECT-OMOP dataset in MEDS-DEV (Medical-Event-Data-Standard/MEDS-DEV#394).
