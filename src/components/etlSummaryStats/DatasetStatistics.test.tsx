@@ -104,9 +104,9 @@ const big = statsEntry('Big', {
   }),
 });
 const future = statsEntry('Future', {
-  schemaVersion: 3,
+  schemaVersion: 4,
   stats: null,
-  problem: 'Its stats schema version is 3, which this page cannot read yet (it reads versions 1 and 2).',
+  problem: 'Its stats schema version is 4, which this page cannot read yet (it reads versions 1, 2 and 3).',
 });
 
 const data: EtlStatsData = {
@@ -207,7 +207,7 @@ describe('DatasetStatistics', () => {
     );
     expect(within(table).getByText('1 (tool 0.0.3)')).toBeInTheDocument();
     expect(within(table).getByText('2 (tool 0.0.4)')).toBeInTheDocument();
-    expect(within(table).getByText('3 (tool 0.0.3)')).toBeInTheDocument();
+    expect(within(table).getByText('4 (tool 0.0.3)')).toBeInTheDocument();
     for (const link of within(table).getAllByRole('link')) {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -218,7 +218,7 @@ describe('DatasetStatistics', () => {
     expect(
       screen
         .getAllByRole('alert')
-        .filter(alert => alert.textContent?.includes('Future: Its stats schema version is 3'))
+        .filter(alert => alert.textContent?.includes('Future: Its stats schema version is 4'))
     ).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'AUMCdb' })).toHaveAttribute(
       'href',

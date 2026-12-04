@@ -339,12 +339,29 @@ describe('normalizeStatsDocument', () => {
     expect(v2PerSubject.events).toEqual(v1PerSubject.events);
   });
 
+  it('reads a schema-version-3 document as version 2, ignoring its new per-subject blocks', () => {
+    const v2Doc = statsDocumentV2();
+    const v3Doc = {
+      ...v2Doc,
+      stats_schema_version: 3,
+      meds_summary_stats_version: '0.1.0',
+      per_subject: {
+        ...(v2Doc.per_subject as Record<string, unknown>),
+        follow_up_days: { n: 480, mean: 900, std: 700, quantiles: { p50: 800 } },
+        age_years: { n: 480, mean: 60, std: 20, quantiles: { p50: 62 } },
+      },
+    };
+    const doc = normalizeStatsDocument(v3Doc);
+    expect(doc).toMatchObject({ schemaVersion: 3, toolVersion: '0.1.0', problem: null });
+    expect(doc.stats).toEqual(normalizeStatsDocument(v2Doc).stats);
+  });
+
   it('keeps a document with an unknown schema version, without stats, and says why', () => {
-    const doc = normalizeStatsDocument(statsDocument({ stats_schema_version: 3 }));
+    const doc = normalizeStatsDocument(statsDocument({ stats_schema_version: 4 }));
     expect(doc.stats).toBeNull();
-    expect(doc.schemaVersion).toBe(3);
+    expect(doc.schemaVersion).toBe(4);
     expect(doc.problem).toMatch(
-      /schema version is 3, which this page cannot read yet \(it reads versions 1 and 2\)/
+      /schema version is 4, which this page cannot read yet \(it reads versions 1, 2 and 3\)/
     );
   });
 

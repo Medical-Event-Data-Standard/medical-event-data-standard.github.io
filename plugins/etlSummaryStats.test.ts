@@ -474,14 +474,14 @@ describe('collectEtlStats', () => {
       [treeUrl('org/Next')]: response(200, tree(['full_summary_stats.json'])),
       [rawUrl('org/Next', 'full_summary_stats.json')]: response(
         200,
-        statsDocument({ stats_schema_version: 3 })
+        statsDocument({ stats_schema_version: 4 })
       ),
     });
     const result = await collectEtlStats([repo('org/Next')], null, { fetchFn });
     expect(result.failures).toEqual([]);
-    expect(result.datasets[0]).toMatchObject({ schemaVersion: 3, stats: null });
+    expect(result.datasets[0]).toMatchObject({ schemaVersion: 4, stats: null });
     expect(result.problems).toEqual([
-      expect.stringMatching(/^Next \(full_summary_stats\.json\): .*schema version is 3/),
+      expect.stringMatching(/^Next \(full_summary_stats\.json\): .*schema version is 4/),
     ]);
   });
 });
@@ -688,7 +688,7 @@ describe('loading', () => {
       [treeUrl('org/Extra')]: extraOk ? response(200, tree(['s_summary_stats.json'])) : new Error('timeout'),
       [rawUrl('org/Extra', 's_summary_stats.json')]: response(
         200,
-        statsDocument({ stats_schema_version: 3 })
+        statsDocument({ stats_schema_version: 4 })
       ),
     });
 
@@ -735,7 +735,7 @@ describe('loading', () => {
     expect(result.data.updatedAt).toBe('2026-11-06T12:00:00.000Z');
     expect(result.data.datasets.map(d => [d.label, d.schemaVersion])).toEqual([
       ['Alpha', 1],
-      ['Extra', 3],
+      ['Extra', 4],
     ]);
     expect(result.data.reposWithoutStats).toEqual([{ githubRepo: 'org/Template', name: 'Template' }]);
     expect(result.warning).toBe(true);
@@ -801,11 +801,11 @@ describe('loading', () => {
 
     it('keeps one with a schema version the page cannot read, as a problem', async () => {
       await write(ETL_STATS_YAML, config());
-      await write(HERE, JSON.stringify(statsDocument({ stats_schema_version: 3 })));
+      await write(HERE, JSON.stringify(statsDocument({ stats_schema_version: 4 })));
       const result = await loadEtlStats(siteDir, { source: 'live', env: {}, fetchFn: github(), now });
       expect(result.warning).toBe(true);
-      expect(result.data.datasets[1]).toMatchObject({ label: 'Here', schemaVersion: 3, stats: null });
-      expect(result.message).toContain(`Here (${HERE}): Its stats schema version is 3`);
+      expect(result.data.datasets[1]).toMatchObject({ label: 'Here', schemaVersion: 4, stats: null });
+      expect(result.message).toContain(`Here (${HERE}): Its stats schema version is 4`);
     });
 
     it.each([
