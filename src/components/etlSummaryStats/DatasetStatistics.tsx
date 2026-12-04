@@ -395,6 +395,7 @@ export default function DatasetStatistics(): React.JSX.Element {
   const hasDemo = allEntries.some(entry => entry.variant === 'demo');
   const minCellSizes = [...new Set(allEntries.map(entry => entry.minCellSize).filter(n => n !== null))];
   const problems = entries.filter(entry => entry.problem);
+  const caveats = entries.filter(entry => entry.caveat);
   const missing = data.reposWithoutStats;
   const overridden = entries.some(entry => entry.datasetOverride);
   const measure = (key: BreadthMeasure) =>
@@ -456,6 +457,11 @@ export default function DatasetStatistics(): React.JSX.Element {
         {problems.map(entry => (
           <Alert key={entry.id} severity="warning" sx={{ mt: 1 }}>
             <strong>{entry.label}</strong>: {entry.problem} It is listed here but left out of the charts.
+          </Alert>
+        ))}
+        {caveats.map(entry => (
+          <Alert key={entry.id} severity="info" sx={{ mt: 1 }}>
+            <strong>{entry.label}</strong>: {entry.caveat}
           </Alert>
         ))}
         {missing.length > 0 && (
