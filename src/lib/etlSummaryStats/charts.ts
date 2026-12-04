@@ -196,14 +196,65 @@ export interface ChartModel {
   logAxes: Axis[];
   /** Sentences about how some of the drawn datasets are drawn, shown below the chart. */
   notes?: string[];
+  /**
+   * For a chart with one row per dataset (a categorical vertical axis), the datasets' labels from top to bottom, so
+   * that the page can set them beside the chart.
+   */
+  rows?: string[];
 }
 
-/** Largest datasets (by subjects) first, so the charts list datasets in the same order. */
+/**
+ * Largest datasets (by subjects) first, so the charts list datasets in the same order, with each demo dataset right
+ * after its full dataset (see `nestDemos`).
+ */
 export function orderDatasets(entries: EtlStatsEntry[]): EtlStatsEntry[] {
-  return [...entries].sort(
-    (a, b) =>
-      (b.stats?.counts.subjects ?? -1) - (a.stats?.counts.subjects ?? -1) || a.label.localeCompare(b.label)
+  return nestDemos(
+    [...entries].sort(
+      (a, b) =>
+        (b.stats?.counts.subjects ?? -1) - (a.stats?.counts.subjects ?? -1) || a.label.localeCompare(b.label)
+    ),
+    entry => entry
   );
+}
+
+/**
+ * The full dataset that each demo dataset is a sample of, by label: the first full dataset whose stats file is in
+ * the same repository. A demo without one is not nested under any dataset.
+ */
+export function demoParents(
+  entries: Pick<EtlStatsEntry, 'label' | 'variant' | 'githubRepo' | 'host'>[]
+): Map<string, string> {
+  const parents = new Map<string, string>();
+  for (const demo of entries) {
+    if (demo.variant !== 'demo') continue;
+    // Files committed to this site's repository share it without being related.
+    const full = entries.find(
+      entry => entry.variant === 'full' && entry.host !== 'site' && entry.githubRepo === demo.githubRepo
+    );
+    if (full && demo.host !== 'site') parents.set(demo.label, full.label);
+  }
+  return parents;
+}
+
+/**
+ * `items` in their order, except that each demo dataset comes right after its full dataset (see `demoParents`), if
+ * that is among them; demos without their full dataset keep their place.
+ */
+export function nestDemos<T>(items: T[], entryOf: (item: T) => EtlStatsEntry): T[] {
+  const parents = demoParents(items.map(entryOf));
+  const present = new Set(items.map(item => entryOf(item).label));
+  const parentOf = (item: T): string | undefined => {
+    const parent = parents.get(entryOf(item).label);
+    return parent !== undefined && present.has(parent) ? parent : undefined;
+  };
+  const nested: T[] = [];
+  for (const item of items) {
+    if (parentOf(item) !== undefined) continue;
+    nested.push(item);
+    const label = entryOf(item).label;
+    nested.push(...items.filter(child => parentOf(child) === label));
+  }
+  return nested;
 }
 
 /** "fewer than 20 subjects" (the file's suppression floor), or a generic phrase if the file doesn't state it. */
@@ -311,6 +362,20 @@ export const AXIS_SCALES: { key: AxisScale; label: string }[] = [
 /** The scales of a chart's axes; an axis not given is logarithmic. */
 export type AxisScales = Partial<Record<Axis, AxisScale>>;
 
+/**
+ * A larger unit that a linear axis is labelled in, when its values reach one of it: days as years, say. The values
+ * stay in their own unit; only the ticks and the title change.
+ */
+export interface LinearUnit {
+  /** How many of the values' unit make one of this unit: 365.25 days in a year. */
+  size: number;
+  /** The axis title in this unit. */
+  title: string;
+}
+
+/** Days in a year, on average over the leap years. */
+export const DAYS_PER_YEAR = 365.25;
+
 /** Whether values can go on a log axis: there are some, and all are positive. */
 export const canBeLog = (values: number[]): boolean => values.length > 0 && values.every(value => value > 0);
 
@@ -342,10 +407,22 @@ export const LOG_AXIS_TICKS = {
 export function valueAxis(
   values: number[],
   title: string,
-  scale: AxisScale = 'log'
+  scale: AxisScale = 'log',
+  linearUnit?: LinearUnit
 ): Partial<Layout['xaxis']> {
   if (scale === 'linear' || !canBeLog(values)) {
-    return { title: { text: title }, rangemode: 'tozero', ...linearTicks(Math.max(0, ...values)) };
+    const max = Math.max(0, ...values);
+    if (linearUnit && max >= linearUnit.size) {
+      // Ticks at round numbers of the unit, on an axis that stays in the values' own unit.
+      const { tickvals, ticktext } = linearTicks(max / linearUnit.size);
+      return {
+        title: { text: linearUnit.title },
+        rangemode: 'tozero',
+        tickvals: tickvals.map(value => value * linearUnit.size),
+        ticktext,
+      };
+    }
+    return { title: { text: title }, rangemode: 'tozero', ...linearTicks(max) };
   }
   const { tickvals, ticktext } = logTicks(Math.min(...values), Math.max(...values));
   return { title: { text: `${title} (log scale)` }, type: 'log', tickvals, ticktext, ...LOG_AXIS_TICKS };
@@ -368,10 +445,14 @@ export const SIZE_BAR_METRICS: SizeMetric[] = ['events', 'uniqueCodes'];
  * The size chart's order: the most events first. A dataset whose file lacks the count (or can't be read) goes
  * last; ties go by name, A–Z.
  */
-export function sortByEvents<T extends Pick<EtlStatsEntry, 'label' | 'stats'>>(items: T[]): T[] {
+export function sortByEvents<T extends Pick<EtlStatsEntry, 'label' | 'stats'>>(
+  items: T[],
+  entryOf?: (item: T) => EtlStatsEntry
+): T[] {
   // Counts are never negative, so -1 puts a missing count last.
   const count = (item: T) => item.stats?.counts.events ?? -1;
-  return [...items].sort((a, b) => count(b) - count(a) || a.label.localeCompare(b.label));
+  const sorted = [...items].sort((a, b) => count(b) - count(a) || a.label.localeCompare(b.label));
+  return entryOf ? nestDemos(sorted, entryOf) : sorted;
 }
 
 const lowerLabel = (metric: SizeMetric): string =>
@@ -390,7 +471,10 @@ export function sizeChart(entries: EtlStatsEntry[], scale: AxisScale = 'log'): C
     }
     return { stats, missing };
   });
-  const sorted = sortByEvents(drawn.map(d => ({ label: d.entry.label, ...d.value })));
+  const sorted = sortByEvents(
+    drawn.map(d => ({ label: d.entry.label, entry: d.entry, ...d.value })),
+    item => item.entry
+  );
   for (const { label, missing } of sorted) {
     if (missing.length > 0) {
       skipped.push({
@@ -403,7 +487,8 @@ export function sizeChart(entries: EtlStatsEntry[], scale: AxisScale = 'log'): C
   const table: TableView = {
     columns: ['Dataset', ...SIZE_METRICS.map(m => m.label)],
     rows: sortByEvents(
-      entries.filter((entry): entry is EtlStatsEntry & { stats: EtlStats } => entry.stats !== null)
+      entries.filter((entry): entry is EtlStatsEntry & { stats: EtlStats } => entry.stats !== null),
+      entry => entry
     ).map(({ label, stats }) => [
       label,
       ...SIZE_METRICS.map(m => {
@@ -451,6 +536,7 @@ export function sizeChart(entries: EtlStatsEntry[], scale: AxisScale = 'log'): C
     skipped,
     table,
     logAxes: canBeLog(allValues) ? ['x'] : [],
+    rows: labels,
   };
 }
 
@@ -882,8 +968,8 @@ interface DistributionSpec {
   format: (value: number) => string;
   /** Whether datasets are ranked by their median, largest first, rather than listed largest dataset first. */
   ranked: boolean;
-  /** Whether the value axis is always linear, with no log toggle, e.g. for ages. */
-  linearOnly?: boolean;
+  /** The larger unit a linear value axis is labelled in, e.g. years for days. */
+  linearUnit?: LinearUnit;
 }
 
 /**
@@ -891,7 +977,7 @@ interface DistributionSpec {
  * inside it is the median, and the whiskers reach the 5th and 95th percentiles (there are no minima or maxima:
  * `meds_summary_stats` never publishes extremes). Where a file leaves out the 5th or 95th percentile (see
  * `Distribution`), that whisker isn't drawn, and a note says so. The value axis is logarithmic unless `scale` is
- * linear or the spec is `linearOnly`.
+ * linear or no percentile is positive; on it, percentiles of 0 are drawn at its left end, and a note says so.
  */
 function distributionChart(entries: EtlStatsEntry[], spec: DistributionSpec, scale: AxisScale): ChartModel {
   const { drawn, skipped } = partition(orderDatasets(entries), (stats, entry) => {
@@ -907,8 +993,14 @@ function distributionChart(entries: EtlStatsEntry[], spec: DistributionSpec, sca
     }
     return dist;
   });
-  // A stable sort, so datasets with the same median stay largest first.
-  if (spec.ranked) drawn.sort((a, b) => b.value.p50 - a.value.p50);
+  // A stable sort, so datasets with the same median stay largest first; demos stay after their full dataset.
+  if (spec.ranked) {
+    const ranked = nestDemos(
+      [...drawn].sort((a, b) => b.value.p50 - a.value.p50),
+      d => d.entry
+    );
+    drawn.splice(0, drawn.length, ...ranked);
+  }
   const { format } = spec;
   const formatQuantile = (value: number | null): string => (value === null ? WITHHELD : format(value));
   const table: TableView = {
@@ -926,15 +1018,37 @@ function distributionChart(entries: EtlStatsEntry[], spec: DistributionSpec, sca
   // A missing whisker ends at its box, so it isn't drawn.
   const lower = dists.map(d => d.p5 ?? d.p25);
   const upper = dists.map(d => d.p95 ?? d.p75);
-  const extremes = [...lower, ...upper];
+  const quantiles = [...lower, ...dists.flatMap(d => [d.p25, d.p50, d.p75]), ...upper];
+  const positive = quantiles.filter(value => value > 0);
+  const canLog = positive.length > 0;
+  const log = scale === 'log' && canLog;
+  // A log axis can't reach 0, so on one a percentile of 0 is drawn at its left end: the power of ten below the
+  // smallest positive percentile.
+  const zeroAt =
+    log && positive.length < quantiles.length
+      ? 10 ** (Math.ceil(Math.log10(Math.min(...positive))) - 1)
+      : null;
+  const draw = (value: number): number => (zeroAt !== null && value <= 0 ? zeroAt : value);
+  const extremes = [...lower, ...upper].map(draw);
   const withoutWhisker = drawn.filter(({ value }) => value.p5 === null || value.p95 === null);
-  const notes =
-    withoutWhisker.length > 0
+  const atZero =
+    zeroAt === null
+      ? []
+      : drawn.filter(({ value }) => [value.p5, value.p25, value.p50].some(p => p !== null && p <= 0));
+  const notes = [
+    ...(withoutWhisker.length > 0
       ? [
           `Without a whisker where the stats file leaves out the 5th or 95th percentile, ${EXTREMES_RULE}: ` +
             `${withoutWhisker.map(({ entry }) => entry.label).join(', ')}.`,
         ]
-      : [];
+      : []),
+    ...(atZero.length > 0
+      ? [
+          'A logarithmic axis can’t reach 0, so percentiles of 0 are drawn at its left end, where the whisker ' +
+            `or box then stops: ${atZero.map(({ entry }) => entry.label).join(', ')}. The numbers below give them.`,
+        ]
+      : []),
+  ];
   return {
     figure: {
       data: [
@@ -942,11 +1056,11 @@ function distributionChart(entries: EtlStatsEntry[], spec: DistributionSpec, sca
           type: 'box',
           orientation: 'h',
           y: labels,
-          lowerfence: lower,
-          q1: dists.map(d => d.p25),
-          median: dists.map(d => d.p50),
-          q3: dists.map(d => d.p75),
-          upperfence: upper,
+          lowerfence: lower.map(draw),
+          q1: dists.map(d => draw(d.p25)),
+          median: dists.map(d => draw(d.p50)),
+          q3: dists.map(d => draw(d.p75)),
+          upperfence: upper.map(draw),
           fillcolor: 'rgba(42, 120, 214, 0.18)',
           line: { color: SERIES_COLORS[0], width: 2 },
           whiskerwidth: 0.4,
@@ -957,7 +1071,7 @@ function distributionChart(entries: EtlStatsEntry[], spec: DistributionSpec, sca
           type: 'scatter',
           mode: 'markers',
           y: labels,
-          x: dists.map(d => d.p50),
+          x: dists.map(d => draw(d.p50)),
           marker: { size: 18, color: 'rgba(0,0,0,0)' },
           customdata: dists.map(d => [
             ...[d.p5, d.p25, d.p50, d.p75, d.p95].map(formatQuantile),
@@ -970,13 +1084,14 @@ function distributionChart(entries: EtlStatsEntry[], spec: DistributionSpec, sca
         }),
       ],
       layout: baseLayout(drawn.length, {
-        xaxis: valueAxis(extremes, spec.axis, spec.linearOnly ? 'linear' : scale),
+        xaxis: valueAxis(extremes, spec.axis, log ? 'log' : 'linear', spec.linearUnit),
       }),
     },
     skipped,
     table,
-    logAxes: !spec.linearOnly && canBeLog(extremes) ? ['x'] : [],
+    logAxes: canLog ? ['x'] : [],
     notes,
+    rows: labels,
   };
 }
 
@@ -1066,6 +1181,12 @@ export type AgeFollowUpMetric = 'followUpDays' | 'ageYears';
 /** `meds_summary_stats` counts every age of 90 or more as 90. */
 export const AGE_TOP_CODE = 90;
 
+/** A number of days, with years after it from a year on: "12.2 days", "3,390 days (9.29 years)". */
+export const formatDays = (days: number): string =>
+  days < DAYS_PER_YEAR
+    ? `${formatRatio(days)} days`
+    : `${formatRatio(days)} days (${formatRatio(days / DAYS_PER_YEAR)} years)`;
+
 export const AGE_FOLLOW_UP_METRICS: {
   key: AgeFollowUpMetric;
   label: string;
@@ -1079,7 +1200,10 @@ export const AGE_FOLLOW_UP_METRICS: {
   of: string;
   /** "a follow-up", "an age": for the note on suppressed quantiles. */
   article: string;
-  linearOnly: boolean;
+  /** Formats its values, in the table and hover. */
+  format: (value: number) => string;
+  /** The larger unit its linear axis is labelled in, if any. */
+  linearUnit?: LinearUnit;
 }[] = [
   {
     key: 'followUpDays',
@@ -1090,7 +1214,8 @@ export const AGE_FOLLOW_UP_METRICS: {
     subjects: 'Subjects with a follow-up',
     of: 'follow-ups',
     article: 'a follow-up',
-    linearOnly: false,
+    format: formatDays,
+    linearUnit: { size: DAYS_PER_YEAR, title: 'Years of follow-up per subject' },
   },
   {
     key: 'ageYears',
@@ -1101,8 +1226,7 @@ export const AGE_FOLLOW_UP_METRICS: {
     subjects: 'Subjects with an age',
     of: 'ages',
     article: 'an age',
-    // Ages span a few decades from zero, not orders of magnitude.
-    linearOnly: true,
+    format: formatRatio,
   },
 ];
 
@@ -1110,9 +1234,9 @@ export const AGE_FOLLOW_UP_METRICS: {
  * Who the datasets' subjects are and how long they were observed: each subject's follow-up
  * (`per_subject.follow_up_days`) or their age at its middle (`per_subject.age_years`), drawn as boxes from the
  * published quantiles like `perSubjectChart`, ranked by median. `meds_summary_stats` writes both from version 0.1.0
- * (stats schema version 3) on. Follow-ups run from hours in an ICU to decades in a registry, so their axis is logarithmic unless
- * `scale` is linear; ages are always on a linear axis. Ages of 90 or more count as 90, and a note names the datasets
- * where a drawn percentile reaches that cap.
+ * (stats schema version 3) on. Each axis is logarithmic unless `scale` is linear: follow-ups run from hours in an ICU
+ * to decades in a registry, and ages from days in a neonatal unit to old age. A linear follow-up axis is labelled in
+ * years. Ages of 90 or more count as 90, and a note names the datasets where a drawn percentile reaches that cap.
  */
 export function ageFollowUpChart(
   entries: EtlStatsEntry[],
@@ -1131,9 +1255,9 @@ export function ageFollowUpChart(
       subjects: meta.subjects,
       of: meta.of,
       axis: meta.axis,
-      format: formatRatio,
+      format: meta.format,
       ranked: true,
-      linearOnly: meta.linearOnly,
+      linearUnit: meta.linearUnit,
     },
     scale
   );
@@ -1251,6 +1375,7 @@ export function coverageChart(entries: EtlStatsEntry[]): ChartModel {
     skipped,
     table,
     logAxes: [],
+    rows: drawn.map(d => d.entry.label),
   };
 }
 

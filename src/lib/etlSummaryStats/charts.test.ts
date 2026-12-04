@@ -31,6 +31,8 @@ import {
   MISSING_CODES_VIEWS,
   linearTicks,
   logTicks,
+  demoParents,
+  nestDemos,
   orderDatasets,
   paceChart,
   partition,
@@ -472,7 +474,7 @@ describe('perSubjectChart', () => {
     expect(linear.logAxes).toEqual(['x']);
   });
 
-  it('has no log axis, and so no toggle, for a 5th percentile of zero', () => {
+  it('draws a percentile of zero at the left end of a log axis, and says so', () => {
     const sameDay = statsEntry('Same day', {
       stats: etlStats(100, {
         perSubject: perSubject({
@@ -481,9 +483,19 @@ describe('perSubjectChart', () => {
       }),
     });
     const model = perSubjectChart([sameDay], 'spanDays');
-    expect(model.logAxes).toEqual([]);
-    expect(model.figure?.layout.xaxis).toMatchObject({ rangemode: 'tozero' });
-    expect(model.figure?.layout.xaxis).not.toHaveProperty('type');
+    expect(model.logAxes).toEqual(['x']);
+    expect(model.figure?.layout.xaxis).toMatchObject({ type: 'log' });
+    // The power of ten below the smallest positive percentile, 2.
+    expect(attrs((model.figure?.data ?? [])[0])).toMatchObject({ lowerfence: [1], q1: [2] });
+    expect(model.notes).toEqual([
+      'A logarithmic axis can’t reach 0, so percentiles of 0 are drawn at its left end, where the whisker or box ' +
+        'then stops: Same day. The numbers below give them.',
+    ]);
+    expect(model.table.rows[0]).toEqual(['Same day', '100', '0', '2', '30', '40', '50']);
+    // A linear axis draws it at 0.
+    const linear = perSubjectChart([sameDay], 'spanDays', 'linear');
+    expect(attrs((linear.figure?.data ?? [])[0])).toMatchObject({ lowerfence: [0] });
+    expect(linear.notes).toEqual([]);
   });
 });
 
@@ -967,8 +979,16 @@ describe('ageFollowUpChart', () => {
     ]);
     // Days are given to three significant digits: a stay of hours is a fraction of a day.
     expect(model.table.rows).toEqual([
-      ['Cohort', '450', '30', '400', '1,500', '3,000', '6,000'],
-      ['ICU', '450', '0.5', '1.25', '3', '8', '30'],
+      [
+        'Cohort',
+        '450',
+        '30 days',
+        '400 days (1.1 years)',
+        '1,500 days (4.11 years)',
+        '3,000 days (8.21 years)',
+        '6,000 days (16.4 years)',
+      ],
+      ['ICU', '450', '0.5 days', '1.25 days', '3 days', '8 days', '30 days'],
     ]);
     expect(model.figure?.layout.xaxis).toMatchObject({
       type: 'log',
@@ -979,22 +999,32 @@ describe('ageFollowUpChart', () => {
       { label: 'Older', reason: NO_FOLLOW_UP },
       { label: 'Future', reason: unreadable.problem },
     ]);
+    // Under a year, a linear axis is in days; from a year on, it is labelled in years.
     expect(ageFollowUpChart([icu], 'followUpDays', 'linear').figure?.layout.xaxis).toEqual(
       expect.objectContaining({ title: { text: 'Days of follow-up per subject' }, rangemode: 'tozero' })
     );
-    // A follow-up of zero can't go on a log axis, so the axis is linear and has no toggle.
+    const years = ageFollowUpChart([icu, cohort], 'followUpDays', 'linear').figure?.layout.xaxis;
+    expect(years).toMatchObject({
+      title: { text: 'Years of follow-up per subject' },
+      rangemode: 'tozero',
+      ticktext: ['0', '5', '10', '15', '20'],
+      tickvals: [0, 5, 10, 15, 20].map(n => n * 365.25),
+    });
+    // A follow-up of zero is drawn at the log axis's left end, which keeps its toggle.
     const sameDay = entryWith('Same day', 100, {
       perSubject: perSubject({ followUpDays: dist(0, 0, 0.1, 1, 4) }),
     });
-    expect(ageFollowUpChart([sameDay], 'followUpDays').logAxes).toEqual([]);
+    const zero = ageFollowUpChart([sameDay], 'followUpDays');
+    expect(zero.logAxes).toEqual(['x']);
+    expect(attrs((zero.figure?.data ?? [])[0])).toMatchObject({ lowerfence: [0.01], q1: [0.01] });
   });
 
-  it('draws ages on a linear axis only, ranked by median, and notes the top-coding at 90', () => {
+  it('draws ages on a log or linear axis, ranked by median, and notes the top-coding at 90', () => {
     const young = entryWith('Young', 300, {
       perSubject: perSubject({ ageYears: dist(1.5, 4, 7.25, 12, 16) }),
     });
     const old = entryWith('Old', 200, { perSubject: perSubject({ ageYears: dist(40, 58, 67.5, 78, 90) }) });
-    const model = ageFollowUpChart([young, old], 'ageYears');
+    const model = ageFollowUpChart([young, old], 'ageYears', 'linear');
     const [box, hover] = (model.figure?.data ?? []).map(attrs);
     expect(box).toMatchObject({ y: ['Old', 'Young'], median: [67.5, 7.25], upperfence: [90, 16] });
     expect(hover.hovertemplate).toContain('Subjects with an age: %{customdata[5]}');
@@ -1005,12 +1035,12 @@ describe('ageFollowUpChart', () => {
       })
     );
     expect(model.figure?.layout.xaxis).not.toHaveProperty('type', 'log');
-    // Ages are never drawn on a log axis, so there is nothing to toggle.
-    expect(model.logAxes).toEqual([]);
-    expect(ageFollowUpChart([young, old], 'ageYears', 'log').figure?.layout.xaxis).not.toHaveProperty(
-      'type',
-      'log'
-    );
+    // Ages from a toddler's to old age can also go on a log axis.
+    expect(model.logAxes).toEqual(['x']);
+    expect(ageFollowUpChart([young, old], 'ageYears', 'log').figure?.layout.xaxis).toMatchObject({
+      type: 'log',
+      title: { text: 'Age in years at the middle of follow-up (log scale)' },
+    });
     expect(model.table.rows).toEqual([
       ['Old', '450', '40', '58', '67.5', '78', '90'],
       ['Young', '450', '1.5', '4', '7.25', '12', '16'],
@@ -1020,6 +1050,23 @@ describe('ageFollowUpChart', () => {
       'Ages of 90 or more are counted as 90 by meds_summary_stats, so a percentile of 90 means "90 or older": Old.',
     ]);
     expect(ageFollowUpChart([young], 'ageYears').notes).toEqual([]);
+  });
+
+  it('keeps a demo dataset right after its full dataset, whatever its median', () => {
+    const full = statsEntry('Full', {
+      githubRepo: 'org/Full',
+      stats: etlStats(1000, { perSubject: perSubject({ ageYears: dist(20, 40, 60, 70, 80) }) }),
+    });
+    const demo = statsEntry('Full demo', {
+      githubRepo: 'org/Full',
+      variant: 'demo',
+      stats: etlStats(100, { perSubject: perSubject({ ageYears: dist(20, 50, 65, 75, 85) }) }),
+    });
+    const other = statsEntry('Other', {
+      githubRepo: 'org/Other',
+      stats: etlStats(500, { perSubject: perSubject({ ageYears: dist(20, 30, 62, 70, 80) }) }),
+    });
+    expect(ageFollowUpChart([full, demo, other], 'ageYears').rows).toEqual(['Other', 'Full', 'Full demo']);
   });
 
   it('notes files without the distribution together, and tells withheld quantiles apart', () => {
@@ -1892,5 +1939,34 @@ describe('healthCheck', () => {
     expect(descriptions).toMatch(
       /schema version 2 count only descriptions with text in them; those of version 1 also count empty or whitespace-only ones\./
     );
+  });
+});
+
+describe('demo datasets', () => {
+  const full = statsEntry('MIMIC', { githubRepo: 'org/mimic', stats: etlStats(1000) });
+  const demo = statsEntry('MIMIC demo', { githubRepo: 'org/mimic', variant: 'demo', stats: etlStats(10) });
+  const other = statsEntry('Other', { githubRepo: 'org/other', stats: etlStats(100) });
+  const lone = statsEntry('Lone demo', { githubRepo: 'org/lone', variant: 'demo', stats: etlStats(50) });
+
+  it('finds the full dataset each demo samples, from the same repository', () => {
+    expect([...demoParents([full, demo, other, lone])]).toEqual([['MIMIC demo', 'MIMIC']]);
+    // Files committed to this site's repository share it without being related.
+    const siteDemo = { ...demo, host: 'site' as const };
+    expect(demoParents([full, siteDemo]).size).toBe(0);
+  });
+
+  it('puts each demo right after its full dataset, and leaves demos without one in place', () => {
+    expect(orderDatasets([demo, lone, other, full]).map(entry => entry.label)).toEqual([
+      'MIMIC',
+      'MIMIC demo',
+      'Other',
+      'Lone demo',
+    ]);
+    // Without its full dataset, a demo keeps its place.
+    expect(nestDemos([other, demo], entry => entry).map(entry => entry.label)).toEqual([
+      'Other',
+      'MIMIC demo',
+    ]);
+    expect(sizeChart([other, demo, full]).rows).toEqual(['MIMIC', 'MIMIC demo', 'Other']);
   });
 });

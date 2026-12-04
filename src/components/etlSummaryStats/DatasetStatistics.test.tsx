@@ -71,6 +71,19 @@ const choose = (heading: string, group: string, option: string) =>
     })
   );
 
+/**
+ * Shows every demo dataset: opens each full dataset's demos in every chart and table, and turns on the toggle of
+ * each chart without rows.
+ */
+function showAllDemos(): void {
+  for (const button of screen.queryAllByRole('button', { expanded: false })) {
+    if (button.getAttribute('title')?.startsWith('Show ')) fireEvent.click(button);
+  }
+  for (const group of screen.queryAllByRole('group', { name: 'Demo datasets' })) {
+    fireEvent.click(within(group).getByRole('button', { name: 'Show' }));
+  }
+}
+
 const demo = statsEntry('Demo', {
   id: 'org/big/demo_summary_stats.json',
   githubRepo: 'org/Big',
@@ -149,6 +162,7 @@ describe('DatasetStatistics: current versions from GitHub', () => {
     expect(screen.getByText(/Checking the ETLs’ repositories for newer versions/)).toBeInTheDocument();
 
     await waitFor(() => expect(within(table()).getByText('1 (tool 0.0.9)')).toBeInTheDocument());
+    showAllDemos();
     expect(within(table()).getByText('2 (tool 0.0.4)')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(
@@ -195,8 +209,29 @@ describe('DatasetStatistics', () => {
     expect(screen.getByText(/published in their repository/)).toBeInTheDocument();
     expect(screen.getByText(/Every row of a dataset counts as one event/)).toBeInTheDocument();
 
-    // One row per stats file, linking to the repository and the file.
+    // Demo datasets are listed under their full dataset, hidden until its arrow shows them, in each chart and table.
     const table = within(sectionOf('Datasets and their stats files')).getAllByRole('table')[0];
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(
+      screen.getByText(/Demo datasets, small and openly available samples of a full dataset \(Demo\)/)
+    ).toBeInTheDocument();
+    expect(figuresIn('Dataset size')[0].data[0].y).toEqual(['Big']);
+    expect(figuresIn('Depth vs. breadth')[0].data[0].text).toEqual(['Big']);
+    const bigInSize = within(sectionOf('Dataset size')).getByRole('button', {
+      name: 'Big, with a demo dataset',
+    });
+    expect(bigInSize).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(bigInSize);
+    expect(bigInSize).toHaveAttribute('aria-expanded', 'true');
+    expect(bigInSize).toHaveAttribute('title', 'Hide Demo');
+    expect(figuresIn('Dataset size')[0].data[0].y).toEqual(['Big', 'Demo']);
+    // Opening it in one chart leaves the others alone.
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    fireEvent.click(bigInSize);
+    expect(figuresIn('Dataset size')[0].data[0].y).toEqual(['Big']);
+    showAllDemos();
+
+    // One row per stats file, linking to the repository and the file.
     expect(within(table).getAllByRole('row')).toHaveLength(4);
     expect(within(table).getAllByRole('link', { name: 'org/Big' })[0]).toHaveAttribute(
       'href',
@@ -235,7 +270,8 @@ describe('DatasetStatistics', () => {
       'Depth vs. breadth',
       'How much data each subject has',
       'Pace of events',
-      'Age and follow-up',
+      'Follow-up',
+      'Age',
       'Record coverage',
       'How long the tail of codes is',
       'Mapping to vocabularies',
@@ -252,6 +288,12 @@ describe('DatasetStatistics', () => {
     // Dataset size has a fixed order, the most events first: events (rows) and unique codes side by side.
     expect(figuresIn('Dataset size')[0].data.map(trace => trace.name)).toEqual(['Events', 'Unique codes']);
     expect(figuresIn('Dataset size')[0].data[0].y).toEqual(['Big', 'Demo']);
+    // The rows' names are set beside the chart, with the demo after its full dataset.
+    expect(figuresIn('Dataset size')[0].layout.yaxis).toMatchObject({
+      showticklabels: false,
+      range: [1.5, -0.5],
+    });
+    expect(within(sectionOf('Dataset size')).getByText('Demo', { selector: 'span' })).toBeInTheDocument();
     expect(within(sectionOf('Dataset size')).getByRole('img')).toHaveAccessibleName(
       'Events and unique codes per dataset, grouped bars, most events first'
     );
@@ -277,6 +319,8 @@ describe('DatasetStatistics', () => {
     expect(
       within(sectionOf('How much data each subject has'))
         .getAllByRole('button')
+        // The toggles' buttons, not the arrows beside the rows.
+        .filter(button => button.hasAttribute('aria-pressed'))
         .map(button => button.textContent)
     ).toEqual(['Events', 'Unique codes', 'Record span', 'Log', 'Linear']);
 
@@ -289,20 +333,22 @@ describe('DatasetStatistics', () => {
     expect(pace.queryByText(/per event/i)).not.toBeInTheDocument();
     expect(pace.queryByText(/The axis is/)).not.toBeInTheDocument();
 
-    // No file has follow-up or ages yet: no chart and no scale toggle, but the measure can still be switched.
-    const ageFollowUp = within(sectionOf('Age and follow-up'));
-    expect(figuresIn('Age and follow-up')).toHaveLength(0);
-    expect(ageFollowUp.getAllByRole('button').map(button => button.textContent)).toEqual([
-      'Follow-up',
-      'Age',
-    ]);
-    expect(ageFollowUp.getByText('Big, Demo')).toBeInTheDocument();
-    expect(
-      ageFollowUp.getByText(
-        /per_subject\.follow_up_days\), which meds_summary_stats writes from version 0\.1\.0 on/
-      )
-    ).toBeInTheDocument();
-    expect(ageFollowUp.queryByText(/The axis is/)).not.toBeInTheDocument();
+    // No file has follow-up or ages yet: no charts and no scale toggles, only why.
+    for (const [heading, field] of [
+      ['Follow-up', 'follow_up_days'],
+      ['Age', 'age_years'],
+    ]) {
+      const section = within(sectionOf(heading));
+      expect(figuresIn(heading)).toHaveLength(0);
+      expect(section.queryByRole('group')).not.toBeInTheDocument();
+      expect(section.getByText('Big, Demo')).toBeInTheDocument();
+      expect(
+        section.getByText(
+          new RegExp(`per_subject\\.${field}\\), which meds_summary_stats writes from version 0\\.1\\.0 on`)
+        )
+      ).toBeInTheDocument();
+      expect(section.queryByText(/The axis is/)).not.toBeInTheDocument();
+    }
 
     expect(figuresIn('Record coverage')[0].data[0].y).toEqual(['Big', 'Demo']);
     // Every dataset has its own curve and legend entry; none is highlighted at first.
@@ -346,9 +392,15 @@ describe('DatasetStatistics', () => {
       'Bubble size',
       'Horizontal axis',
       'Vertical axis',
+      'Demo datasets',
     ]);
     expect(toggles('How much data each subject has')).toEqual(['Per-subject measure', 'Horizontal axis']);
-    expect(toggles('How long the tail of codes is')).toEqual(['Horizontal axis', 'Vertical axis']);
+    // The charts without rows show or hide all demo datasets by a toggle.
+    expect(toggles('How long the tail of codes is')).toEqual([
+      'Horizontal axis',
+      'Vertical axis',
+      'Demo datasets',
+    ]);
     expect(toggles('Record coverage')).toEqual([]);
     expect(toggles('Mapping to vocabularies')).toEqual([]);
     for (const group of screen.getAllByRole('group', { name: /axis$/ })) {
@@ -381,7 +433,7 @@ describe('DatasetStatistics', () => {
     expect(health.getByText('Future')).toBeInTheDocument();
   });
 
-  it('switches measures, bubble sizes and axis scales, and can leave out demo datasets', () => {
+  it('switches measures, bubble sizes and axis scales, and shows or hides demo datasets', () => {
     // Only the demo's file has each subject's events per day, for only 20 subjects, so that it leaves out the 5th
     // and 95th percentiles.
     const demoStats = demo.stats as EtlStats;
@@ -406,6 +458,7 @@ describe('DatasetStatistics', () => {
     };
     mockUsePluginData.mockReturnValue({ ...data, datasets: [big, demoWithRate, future] });
     render(<DatasetStatistics />);
+    showAllDemos();
 
     choose('How much data each subject has', 'Per-subject measure', 'Record span');
     // Big's file suppresses its record-span quantiles.
@@ -457,39 +510,42 @@ describe('DatasetStatistics', () => {
     expect(figuresIn('Pace of events')[0].layout.xaxis).not.toHaveProperty('type');
     expect(pace().getByText(/The axis is linear, from zero/)).toBeInTheDocument();
 
-    // Follow-up is drawn as boxes on a log axis with its own toggle; ages on a linear one without.
-    const ageFollowUp = () => within(sectionOf('Age and follow-up'));
-    expect(figuresIn('Age and follow-up')[0].data[0]).toMatchObject({
+    // Follow-up and age each have their own chart and scale toggle, shown together.
+    const followUpSection = () => within(sectionOf('Follow-up'));
+    expect(figuresIn('Follow-up')[0].data[0]).toMatchObject({
       type: 'box',
       y: ['Demo'],
       median: [3],
       lowerfence: [0.25],
       upperfence: [40],
     });
-    expect(figuresIn('Age and follow-up')[0].layout.xaxis).toMatchObject({ type: 'log' });
-    expect(ageFollowUp().getByRole('img')).toHaveAccessibleName(
+    expect(figuresIn('Follow-up')[0].layout.xaxis).toMatchObject({ type: 'log' });
+    expect(followUpSection().getByRole('img')).toHaveAccessibleName(
       'Days of follow-up per subject, box chart per dataset'
     );
-    expect(ageFollowUp().getByText(/leaves out birth and death records/)).toBeInTheDocument();
-    expect(ageFollowUp().getByText(/The axis is logarithmic/)).toBeInTheDocument();
-    expect(ageFollowUp().getByRole('group', { name: 'Horizontal axis' })).toBeInTheDocument();
-    expect(ageFollowUp().getByText('Big')).toBeInTheDocument();
-    choose('Age and follow-up', 'Horizontal axis', 'Linear');
-    choose('Age and follow-up', 'Measure', 'Age');
-    expect(figuresIn('Age and follow-up')[0].data[0]).toMatchObject({ median: [66], upperfence: [90] });
-    expect(figuresIn('Age and follow-up')[0].layout.xaxis).toMatchObject({
+    expect(followUpSection().getByText(/leaves out birth and death records/)).toBeInTheDocument();
+    expect(followUpSection().getByText(/The axis is logarithmic/)).toBeInTheDocument();
+    expect(followUpSection().getByText('Big')).toBeInTheDocument();
+    choose('Follow-up', 'Horizontal axis', 'Linear');
+    expect(figuresIn('Follow-up')[0].layout.xaxis).toMatchObject({ rangemode: 'tozero' });
+    expect(followUpSection().getByText(/The axis is linear, from zero\./)).toBeInTheDocument();
+    // Ages start out on a linear axis, which can be made logarithmic.
+    const age = () => within(sectionOf('Age'));
+    expect(figuresIn('Age')[0].data[0]).toMatchObject({ median: [66], upperfence: [90] });
+    expect(figuresIn('Age')[0].layout.xaxis).toMatchObject({
       title: { text: 'Age in years at the middle of follow-up' },
       rangemode: 'tozero',
     });
-    expect(ageFollowUp().queryByRole('group', { name: 'Horizontal axis' })).not.toBeInTheDocument();
-    expect(ageFollowUp().getByRole('img')).toHaveAccessibleName(
+    expect(age().getByRole('img')).toHaveAccessibleName(
       'Age in years at the middle of follow-up, box chart per dataset'
     );
-    expect(ageFollowUp().getByText(/counted as 90 by meds_summary_stats.*: Demo\./)).toBeInTheDocument();
-    expect(ageFollowUp().getByText(/The axis is linear, from zero/)).toBeInTheDocument();
-    // Back to follow-up, the scale chosen for it is kept.
-    choose('Age and follow-up', 'Measure', 'Follow-up');
-    expect(figuresIn('Age and follow-up')[0].layout.xaxis).toMatchObject({ rangemode: 'tozero' });
+    expect(age().getByText(/counted as 90 by meds_summary_stats.*: Demo\./)).toBeInTheDocument();
+    expect(age().getByText(/The axis is linear, from zero/)).toBeInTheDocument();
+    choose('Age', 'Horizontal axis', 'Log');
+    expect(figuresIn('Age')[0].layout.xaxis).toMatchObject({ type: 'log' });
+    expect(age().getByText(/The axis is logarithmic/)).toBeInTheDocument();
+    // Follow-up keeps its own scale.
+    expect(figuresIn('Follow-up')[0].layout.xaxis).toMatchObject({ rangemode: 'tozero' });
 
     // Each chart keeps its own scales.
     choose('Dataset size', 'Horizontal axis', 'Linear');
@@ -574,14 +630,16 @@ describe('DatasetStatistics', () => {
     expect(highlighted.map(trace => trace.opacity)).toEqual([0.25, 1]);
     expect(tail().getByRole('img')).toHaveAccessibleName(/, Demo highlighted$/);
 
-    fireEvent.click(screen.getByLabelText(/Include demo datasets/));
-    expect(figuresIn('Dataset size')[0].data[0].y).toEqual(['Big']);
-    expect(screen.queryByText('demo_summary_stats.json')).not.toBeInTheDocument();
-    // No file in view has the per-subject rate any more: no chart and no scale toggle.
-    expect(figuresIn('Pace of events')).toHaveLength(0);
-    expect(pace().queryByRole('group')).not.toBeInTheDocument();
-    expect(pace().getByText(/Its stats file has no per-subject events per day/)).toBeInTheDocument();
-    expect(figuresIn('Mapping to vocabularies')[0].data[1].y).toEqual(['Big']);
+    // Hiding the demo again in one chart leaves it out there only.
+    fireEvent.click(
+      within(sectionOf('Record coverage')).getByRole('button', { name: 'Big, with a demo dataset' })
+    );
+    expect(figuresIn('Record coverage')[0].data[0].y).toEqual(['Big']);
+    expect(figuresIn('Mapping to vocabularies')[0].data[1].y).toEqual(['Big', 'Demo']);
+    // Where its full dataset isn't drawn, there is no arrow to show a demo by, so it is drawn on its own row.
+    expect(pace().queryByRole('button', { name: /with a demo dataset/ })).not.toBeInTheDocument();
+    expect(figuresIn('Pace of events')[0].data[0].y).toEqual(['Demo']);
+    choose('How long the tail of codes is', 'Demo datasets', 'Hide');
     // The highlighted demo dataset is gone, so nothing is highlighted, and Big keeps its colour.
     expect(screen.getByLabelText('Highlight')).toHaveValue('');
     const remaining = figuresIn('How long the tail of codes is')[0].data;
@@ -617,7 +675,8 @@ describe('DatasetStatistics', () => {
     render(<DatasetStatistics />);
     expect(screen.queryByText(/collected the files on/)).not.toBeInTheDocument();
     expect(screen.getByText(/too few subjects are suppressed/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Include demo datasets/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Demo datasets, small and openly available/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Demo datasets' })).not.toBeInTheDocument();
     expect(screen.getByText(/No stats file yet in this ETL repository/)).toBeInTheDocument();
     // No vocabulary is a recognised OMOP one, so none is marked.
     expect(figuresIn('Mapping to vocabularies')).toHaveLength(1);
@@ -700,8 +759,8 @@ describe('DatasetStatistics', () => {
       mapping.getByText(/and the range otherwise\. Suppressed vocabularies are not named/)
     ).toBeInTheDocument();
     expect(mapping.getByText('Scroll the heatmap sideways to see every vocabulary.')).toBeInTheDocument();
-    // The datasets' names are beside the heatmap, for sighted readers only; the heatmap has its own label.
-    const names = mapping.getByText('Coded', { selector: '[aria-hidden="true"] > *' }).parentElement;
+    // The datasets' names are beside the heatmap, in its order; the heatmap has its own label.
+    const names = mapping.getByText('Coded', { selector: 'span' }).parentElement?.parentElement;
     expect(names?.textContent).toBe('BigCoded');
 
     const row = within(sectionOf('Datasets and their stats files')).getByRole('row', { name: /^Coded/ });
@@ -900,9 +959,7 @@ describe('DatasetStatistics', () => {
       screen.queryByRole('group', { name: 'Map of where the datasets come from' })
     ).not.toBeInTheDocument();
 
-    // Leaving out the demo leaves it off the list; one institution is counted as one.
-    fireEvent.click(screen.getByLabelText(/Include demo datasets/));
-    expect(section().queryByText('Not on the map:')).not.toBeInTheDocument();
+    // One institution is counted as one.
     mockUsePluginData.mockReturnValue({
       ...data,
       locations: { locations: [locations.locations[0]], unplaced: [] },
