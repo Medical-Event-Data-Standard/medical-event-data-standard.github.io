@@ -104,9 +104,10 @@ const big = statsEntry('Big', {
   }),
 });
 const future = statsEntry('Future', {
-  schemaVersion: 4,
+  schemaVersion: 0,
   stats: null,
-  problem: 'Its stats schema version is 4, which this page cannot read yet (it reads versions 1, 2 and 3).',
+  problem:
+    'Its stats schema version is 0, which no meds_summary_stats release writes (this page reads versions 1, 2 and 3).',
 });
 
 const data: EtlStatsData = {
@@ -207,7 +208,7 @@ describe('DatasetStatistics', () => {
     );
     expect(within(table).getByText('1 (tool 0.0.3)')).toBeInTheDocument();
     expect(within(table).getByText('2 (tool 0.0.4)')).toBeInTheDocument();
-    expect(within(table).getByText('4 (tool 0.0.3)')).toBeInTheDocument();
+    expect(within(table).getByText('0 (tool 0.0.3)')).toBeInTheDocument();
     for (const link of within(table).getAllByRole('link')) {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -218,7 +219,7 @@ describe('DatasetStatistics', () => {
     expect(
       screen
         .getAllByRole('alert')
-        .filter(alert => alert.textContent?.includes('Future: Its stats schema version is 4'))
+        .filter(alert => alert.textContent?.includes('Future: Its stats schema version is 0'))
     ).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'AUMCdb' })).toHaveAttribute(
       'href',
@@ -621,6 +622,21 @@ describe('DatasetStatistics', () => {
     // No vocabulary is a recognised OMOP one, so none is marked.
     expect(figuresIn('Mapping to vocabularies')).toHaveLength(1);
     expect(screen.queryByText(/A standard OMOP CDM vocabulary/)).not.toBeInTheDocument();
+  });
+
+  it('charts a file with a newer schema version than it knows, with a note rather than leaving it out', () => {
+    const caveat =
+      'Its stats schema version is 4, newer than this page knows (it reads versions 1, 2 and 3), so its numbers ' +
+      'are read as in version 3. A field whose meaning changed in version 4 could be shown wrongly.';
+    const newer = statsEntry('Newer', { schemaVersion: 4, toolVersion: '0.2.0', caveat });
+    mockUsePluginData.mockReturnValue({ ...data, datasets: [big, newer] });
+    render(<DatasetStatistics />);
+    const note = screen
+      .getAllByRole('alert')
+      .filter(alert => alert.textContent?.includes(`Newer: ${caveat}`));
+    expect(note).toHaveLength(1);
+    expect(note[0].textContent).not.toMatch(/left out of the charts/);
+    expect(figuresIn('Dataset size')[0].data[0].y).toEqual(['Big', 'Newer']);
   });
 
   it('shows the missing codes as a percentage, or as a number of codes on request', () => {

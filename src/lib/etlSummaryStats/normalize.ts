@@ -207,12 +207,16 @@ export function versionList(versions: readonly number[]): string {
 export type NormalizedDocument = Pick<
   EtlStatsEntry,
   'extractedAt' | 'schemaVersion' | 'toolVersion' | 'dataset' | 'minCellSize' | 'stats' | 'problem'
->;
+> & { caveat: string | null };
 
 /**
- * Validates a parsed stats file. Throws if it is not a `meds_summary_stats` document at all. A document with a
- * schema version the page doesn't know is kept (so it is listed, with its version), but with `stats: null` and a
- * `problem`, since its fields may mean something else.
+ * Validates a parsed stats file. Throws if it is not a `meds_summary_stats` document at all.
+ *
+ * A document with a newer schema version than the page knows is read as the newest version it does know, with a
+ * `caveat`: every field is read defensively, a new version mostly adds fields, and a dataset left out of every
+ * chart until this site is updated helps no one. A field whose meaning changed could be shown wrongly, which the
+ * caveat says. A document with a version below any the page knows (no release writes one) is kept, so it is listed
+ * with its version, but with `stats: null` and a `problem`.
  */
 export function normalizeStatsDocument(doc: unknown): NormalizedDocument {
   if (!isObject(doc)) throw new Error('it is not a JSON object');
@@ -227,16 +231,29 @@ export function normalizeStatsDocument(doc: unknown): NormalizedDocument {
     dataset: normalizeDataset(doc.dataset),
     minCellSize: num(dig(doc, 'config', 'min_cell_size')),
   };
+  const newest = Math.max(...SUPPORTED_SCHEMA_VERSIONS);
+  if (schemaVersion > newest) {
+    return {
+      ...base,
+      stats: normalizeStats(doc),
+      problem: null,
+      caveat:
+        `Its stats schema version is ${schemaVersion}, newer than this page knows ` +
+        `(it reads ${versionList(SUPPORTED_SCHEMA_VERSIONS)}), so its numbers are read as in version ${newest}. ` +
+        `A field whose meaning changed in version ${schemaVersion} could be shown wrongly.`,
+    };
+  }
   if (!SUPPORTED_SCHEMA_VERSIONS.includes(schemaVersion)) {
     return {
       ...base,
       stats: null,
       problem:
-        `Its stats schema version is ${schemaVersion}, which this page cannot read yet ` +
-        `(it reads ${versionList(SUPPORTED_SCHEMA_VERSIONS)}).`,
+        `Its stats schema version is ${schemaVersion}, which no meds_summary_stats release writes ` +
+        `(this page reads ${versionList(SUPPORTED_SCHEMA_VERSIONS)}).`,
+      caveat: null,
     };
   }
-  return { ...base, stats: normalizeStats(doc), problem: null };
+  return { ...base, stats: normalizeStats(doc), problem: null, caveat: null };
 }
 
 /** A loose structural check of the committed snapshot (which this site wrote), so a corrupt one is ignored. */
