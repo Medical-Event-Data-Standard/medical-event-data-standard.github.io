@@ -1711,6 +1711,380 @@
         }
       },
       "problem": null
+    },
+    {
+      "id": "medical-event-data-standard/medical-event-data-standard.github.io/static/data/etl_summary_stats/ehrshot_full_summary_stats.json",
+      "host": "site",
+      "githubRepo": "Medical-Event-Data-Standard/medical-event-data-standard.github.io",
+      "path": "static/data/etl_summary_stats/ehrshot_full_summary_stats.json",
+      "label": "EHRSHOT",
+      "variant": "full",
+      "extractedAt": "2026-12-04T16:43:53.256188",
+      "schemaVersion": 3,
+      "toolVersion": "0.1.0",
+      "dataset": {
+        "name": "OMOP",
+        "version": "2024-08-27:0.7.0",
+        "etlName": "OMOP_MEDS",
+        "etlVersion": "0.7.0",
+        "medsVersion": "0.4.1"
+      },
+      "minCellSize": 20,
+      "stats": {
+        "counts": {
+          "subjects": 6731,
+          "events": 61265513,
+          "uniqueCodes": 59291,
+          "subjectsWithBirth": 6731,
+          "subjectsWithDeath": 680,
+          "subjectsWithStatic": 6731,
+          "numericValues": 44012585
+        },
+        "checks": {
+          "emptyCodes": 0,
+          "nullCodes": 0,
+          "nullSubjectIds": 0,
+          "nanValues": 0,
+          "infiniteValues": 0
+        },
+        "perSubject": {
+          "events": {
+            "suppressed": false,
+            "n": 6731,
+            "mean": 9100,
+            "p5": 105.5,
+            "p25": 876.5,
+            "p50": 3778,
+            "p75": 11241,
+            "p95": 35777.5
+          },
+          "uniqueCodes": {
+            "suppressed": false,
+            "n": 6731,
+            "mean": 540.6,
+            "p5": 54.5,
+            "p25": 207,
+            "p50": 425,
+            "p75": 719.5,
+            "p95": 1484
+          },
+          "spanDays": {
+            "suppressed": false,
+            "n": 6731,
+            "mean": 21760,
+            "p5": 10352.5,
+            "p25": 16431.5,
+            "p50": 22669,
+            "p75": 27043,
+            "p95": 31292
+          },
+          "eventsPerDay": {
+            "suppressed": false,
+            "n": 6731,
+            "mean": 3.68,
+            "p5": 0.0570523,
+            "p25": 0.370023,
+            "p50": 1.27962,
+            "p75": 3.61468,
+            "p95": 13.6322
+          }
+        },
+        "codeMetadata": {
+          "present": true,
+          "codes": 59291,
+          "withDescription": 59261,
+          "dataCodesMissing": 0,
+          "metadataCodesUnused": 0
+        },
+        "concentration": {
+          "top10": 0.338296,
+          "top100": 0.76966,
+          "top1000": 0.90951,
+          "codesFor50": 22,
+          "codesFor90": 814,
+          "codesFor99": 11434
+        },
+        "ontology": {
+          "eventsMapped": 0.07,
+          "codesWithParents": 0.371186,
+          "vocabularies": [
+            {
+              "name": "ABMS",
+              "events": 81798,
+              "recognized": false
+            },
+            {
+              "name": "CMS Place of Service",
+              "events": 64640,
+              "recognized": false
+            },
+            {
+              "name": "Ethnicity",
+              "events": 6274,
+              "recognized": true
+            },
+            {
+              "name": "HES Specialty",
+              "events": 704,
+              "recognized": false
+            },
+            {
+              "name": "ICDO3",
+              "events": 333,
+              "recognized": true
+            },
+            {
+              "name": "Medicare Specialty",
+              "events": 409061,
+              "recognized": true
+            },
+            {
+              "name": "NUCC",
+              "events": 172253,
+              "recognized": true
+            },
+            {
+              "name": "OMOP Extension",
+              "events": 1165967,
+              "recognized": true
+            },
+            {
+              "name": "Race",
+              "events": 5188,
+              "recognized": true
+            },
+            {
+              "name": "RxNorm",
+              "events": 940968,
+              "recognized": true
+            },
+            {
+              "name": "RxNorm Extension",
+              "events": 4832,
+              "recognized": true
+            },
+            {
+              "name": "SNOMED",
+              "events": 1343279,
+              "recognized": true
+            },
+            {
+              "name": "Visit",
+              "events": 93286,
+              "recognized": true
+            }
+          ],
+          "suppressed": {
+            "cells": 1,
+            "events": 3
+          },
+          "mappedEvents": 4288586,
+          "noVocabularyEvents": 0,
+          "codesInMultipleVocabularies": 0
+        }
+      },
+      "problem": null,
+      "datasetOverride": {
+        "name": "EHRSHOT",
+        "version": "3.2"
+      }
+    },
+    {
+      "id": "medical-event-data-standard/medical-event-data-standard.github.io/static/data/etl_summary_stats/inspect_full_summary_stats.json",
+      "host": "site",
+      "githubRepo": "Medical-Event-Data-Standard/medical-event-data-standard.github.io",
+      "path": "static/data/etl_summary_stats/inspect_full_summary_stats.json",
+      "label": "INSPECT",
+      "variant": "full",
+      "extractedAt": "2026-12-04T16:44:11.755105",
+      "schemaVersion": 3,
+      "toolVersion": "0.1.0",
+      "dataset": {
+        "name": "OMOP",
+        "version": "2024-08-27:0.7.0",
+        "etlName": "OMOP_MEDS",
+        "etlVersion": "0.7.0",
+        "medsVersion": "0.4.1"
+      },
+      "minCellSize": 20,
+      "stats": {
+        "counts": {
+          "subjects": 19390,
+          "events": 255866445,
+          "uniqueCodes": 104130,
+          "subjectsWithBirth": 19390,
+          "subjectsWithDeath": 3148,
+          "subjectsWithStatic": 19390,
+          "numericValues": 177519976
+        },
+        "checks": {
+          "emptyCodes": 0,
+          "nullCodes": 0,
+          "nullSubjectIds": 0,
+          "nanValues": 0,
+          "infiniteValues": 0
+        },
+        "perSubject": {
+          "events": {
+            "suppressed": false,
+            "n": 19390,
+            "mean": 13196,
+            "p5": 255,
+            "p25": 1988,
+            "p50": 6833,
+            "p75": 17293.5,
+            "p95": 45716.8
+          },
+          "uniqueCodes": {
+            "suppressed": false,
+            "n": 19390,
+            "mean": 788,
+            "p5": 87,
+            "p25": 351,
+            "p50": 672,
+            "p75": 1083,
+            "p95": 1909
+          },
+          "spanDays": {
+            "suppressed": false,
+            "n": 19390,
+            "mean": 23031,
+            "p5": 11214.8,
+            "p25": 18849.3,
+            "p50": 23867.5,
+            "p75": 28043.7,
+            "p95": 32398.5
+          },
+          "eventsPerDay": {
+            "suppressed": false,
+            "n": 19287,
+            "mean": 4.816,
+            "p5": 0.130901,
+            "p25": 0.67715,
+            "p50": 1.93826,
+            "p75": 4.81522,
+            "p95": 17.0304
+          }
+        },
+        "codeMetadata": {
+          "present": true,
+          "codes": 104130,
+          "withDescription": 104098,
+          "dataCodesMissing": 0,
+          "metadataCodesUnused": 0
+        },
+        "concentration": {
+          "top10": 0.317398,
+          "top100": 0.74308,
+          "top1000": 0.894175,
+          "codesFor50": 25,
+          "codesFor90": 1116,
+          "codesFor99": 14640
+        },
+        "ontology": {
+          "eventsMapped": 0.152126,
+          "codesWithParents": 0.690982,
+          "vocabularies": [
+            {
+              "name": "ABMS",
+              "events": 411584,
+              "recognized": false
+            },
+            {
+              "name": "Cancer Modifier",
+              "events": 326411,
+              "recognized": true
+            },
+            {
+              "name": "CMS Place of Service",
+              "events": 824302,
+              "recognized": false
+            },
+            {
+              "name": "CPT4",
+              "events": 77,
+              "recognized": true
+            },
+            {
+              "name": "CVX",
+              "events": 59,
+              "recognized": true
+            },
+            {
+              "name": "Ethnicity",
+              "events": 18633,
+              "recognized": true
+            },
+            {
+              "name": "HES Specialty",
+              "events": 4063,
+              "recognized": false
+            },
+            {
+              "name": "ICDO3",
+              "events": 1448,
+              "recognized": true
+            },
+            {
+              "name": "LOINC",
+              "events": 244550,
+              "recognized": true
+            },
+            {
+              "name": "Medicare Specialty",
+              "events": 3447770,
+              "recognized": true
+            },
+            {
+              "name": "NUCC",
+              "events": 2234271,
+              "recognized": true
+            },
+            {
+              "name": "OMOP Extension",
+              "events": 6049504,
+              "recognized": true
+            },
+            {
+              "name": "Race",
+              "events": 15240,
+              "recognized": true
+            },
+            {
+              "name": "RxNorm",
+              "events": 4046016,
+              "recognized": true
+            },
+            {
+              "name": "RxNorm Extension",
+              "events": 46604,
+              "recognized": true
+            },
+            {
+              "name": "SNOMED",
+              "events": 16966674,
+              "recognized": true
+            },
+            {
+              "name": "Visit",
+              "events": 4633025,
+              "recognized": true
+            }
+          ],
+          "suppressed": {
+            "cells": 1,
+            "events": 8
+          },
+          "mappedEvents": 38923987,
+          "noVocabularyEvents": 0,
+          "codesInMultipleVocabularies": 144
+        }
+      },
+      "problem": null,
+      "datasetOverride": {
+        "name": "INSPECT",
+        "version": "1.2"
+      }
     }
   ],
   "reposWithoutStats": [

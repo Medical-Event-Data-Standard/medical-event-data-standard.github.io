@@ -12,11 +12,14 @@ export const ETL_SUMMARY_STATS_PLUGIN = 'etl-summary-stats';
 
 /**
  * The `stats_schema_version`s of `meds_summary_stats` documents that the page knows how to read: 1, written by
- * versions 0.0.1 to 0.0.3, and 2, written from version 0.0.4 on. For the fields the page reads, version 2 adds
+ * versions 0.0.1 to 0.0.3, 2, written by versions 0.0.4 and 0.0.5, and 3 (below). For the fields the page reads, version 2 adds
  * `per_subject.measurements_per_day`, withholds quantiles that would depend on the smallest or largest value (see
- * `Distribution`), and counts only non-blank descriptions in `code_metadata.n_with_description`.
+ * `Distribution`), and counts only non-blank descriptions in `code_metadata.n_with_description`. Version 3, written
+ * from version 0.1.0 on, has the same fields the page reads as version 2, but withholds a quantile unless at least
+ * `min_numeric_cell_size` values lie beyond it on each side, and rounds every mean and standard deviation (its new
+ * `per_subject.follow_up_days` and `age_years` are not read).
  */
-export const SUPPORTED_SCHEMA_VERSIONS: readonly number[] = [1, 2];
+export const SUPPORTED_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3];
 
 /** The key under which `meds_summary_stats` rolls up cells backed by too few subjects. */
 export const SUPPRESSED_KEY = '<suppressed>';

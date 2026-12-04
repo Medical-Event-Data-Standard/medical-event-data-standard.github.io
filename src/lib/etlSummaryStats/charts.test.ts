@@ -54,9 +54,9 @@ const attrs = (trace: unknown) => trace as Record<string, unknown>;
 const big = statsEntry('Big', { stats: etlStats(5000) });
 const small = statsEntry('Small', { stats: etlStats(100) });
 const unreadable = statsEntry('Future', {
-  schemaVersion: 3,
+  schemaVersion: 4,
   stats: null,
-  problem: 'Its stats schema version is 3, which this page cannot read yet (it reads versions 1 and 2).',
+  problem: 'Its stats schema version is 4, which this page cannot read yet (it reads versions 1, 2 and 3).',
 });
 
 describe('formatting', () => {
