@@ -1,6 +1,16 @@
 import React from 'react';
-import { Box, Link, Paper, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import {
+  Box,
+  ButtonBase,
+  Link,
+  Paper,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import WarningIcon from '@mui/icons-material/Warning';
 import Heading from '@theme/Heading';
@@ -11,6 +21,7 @@ import {
   type AxisScale,
   BUBBLE_FILL,
   type BubbleChartModel,
+  CHART_FONT,
   type CheckCell,
   type CheckStatus,
   type Figure,
@@ -74,6 +85,169 @@ export function Plot({
           useResizeHandler
           style={{ width: '100%', height: figure.layout.height }}
         />
+      </Box>
+    </Box>
+  );
+}
+
+/**
+ * Which demo datasets a chart or table shows under their full datasets, and how to show or hide them: `parents` maps
+ * each demo's label to its full dataset's, `demos` each full dataset's label to its demos', and `open` lists the full
+ * datasets whose demos are shown.
+ */
+export interface DemoTree {
+  parents: ReadonlyMap<string, string>;
+  demos: ReadonlyMap<string, string[]>;
+  open: readonly string[];
+  onToggle: (parent: string) => void;
+}
+
+/** The width of the arrow before a full dataset's name, by which the names of its demos are indented. */
+const ARROW_WIDTH = 18;
+
+/**
+ * A dataset's name as a chart or table row heads it. A full dataset with demo datasets gets a small arrow, and the
+ * whole name is a button that shows or hides its demos below it; a demo shown below its full dataset is indented,
+ * after a corner; other names are indented by the arrow's width where `indent` is set, so that they line up.
+ */
+export function DatasetLabel({
+  label,
+  tree,
+  indent = false,
+}: {
+  label: string;
+  tree: DemoTree;
+  indent?: boolean;
+}): React.JSX.Element {
+  const demos = tree.demos.get(label);
+  if (demos) {
+    const open = tree.open.includes(label);
+    return (
+      <ButtonBase
+        aria-expanded={open}
+        aria-label={`${label}, with ${demos.length === 1 ? 'a demo dataset' : 'demo datasets'}`}
+        title={`${open ? 'Hide' : 'Show'} ${demos.join(', ')}`}
+        onClick={() => tree.onToggle(label)}
+        sx={{
+          font: 'inherit',
+          color: 'inherit',
+          textAlign: 'left',
+          borderRadius: 1,
+          whiteSpace: 'nowrap',
+          '&:hover .demo-arrow, &.Mui-focusVisible .demo-arrow': { color: 'primary.main' },
+          '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' },
+        }}
+      >
+        <ChevronRightIcon
+          className="demo-arrow"
+          aria-hidden="true"
+          sx={{
+            width: ARROW_WIDTH,
+            height: ARROW_WIDTH,
+            flex: 'none',
+            color: 'text.secondary',
+            transform: open ? 'rotate(90deg)' : 'none',
+            transition: 'transform 120ms',
+          }}
+        />
+        {label}
+      </ButtonBase>
+    );
+  }
+  const parent = tree.parents.get(label);
+  if (parent !== undefined && tree.open.includes(parent)) {
+    return (
+      <Box
+        component="span"
+        sx={{ pl: `${ARROW_WIDTH / 2}px`, whiteSpace: 'nowrap', color: 'text.secondary' }}
+      >
+        <Box component="span" aria-hidden="true" sx={{ display: 'inline-block', width: ARROW_WIDTH / 2 + 6 }}>
+          └
+        </Box>
+        {label}
+      </Box>
+    );
+  }
+  return (
+    <Box component="span" sx={{ pl: indent ? `${ARROW_WIDTH}px` : 0, whiteSpace: 'nowrap' }}>
+      {label}
+    </Box>
+  );
+}
+
+/** Whether any of `labels` is a full dataset with demos, so that the others are indented to line up with it. */
+export const anyWithDemos = (labels: readonly string[], tree: DemoTree): boolean =>
+  labels.some(label => tree.demos.has(label));
+
+/**
+ * A chart's row names, set beside it rather than in it, in the chart's font, with an arrow on each full dataset
+ * that shows or hides its demos (see `DatasetLabel`). Each name is centred on its row: the rows fill the chart's
+ * height below `top`, each `rowHeight` high.
+ */
+export function RowLabels({
+  labels,
+  top,
+  rowHeight,
+  tree,
+}: {
+  labels: string[];
+  top: number;
+  rowHeight: number;
+  tree: DemoTree;
+}): React.JSX.Element {
+  const indent = anyWithDemos(labels, tree);
+  return (
+    <Box sx={{ flex: 'none', pt: `${top}px`, pr: 1, font: `12px ${CHART_FONT}`, color: INK.primary }}>
+      {labels.map(label => (
+        <Box
+          key={label}
+          sx={{ height: rowHeight, display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}
+        >
+          <DatasetLabel label={label} tree={tree} indent={indent} />
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+/**
+ * A chart with one row per dataset (`rows`, top to bottom), with its rows' names beside it (see `RowLabels`) rather
+ * than as the chart's own tick labels, so that full datasets can show their demos.
+ */
+export function RowChart({
+  figure,
+  rows,
+  label,
+  tree,
+}: {
+  figure: Figure;
+  rows: string[];
+  label: string;
+  tree: DemoTree;
+}): React.JSX.Element {
+  const { height = 0, margin = {} } = figure.layout;
+  const top = margin.t ?? 0;
+  const plotHeight = height - top - (margin.b ?? 0);
+  const plain: Figure = {
+    data: figure.data,
+    layout: {
+      ...figure.layout,
+      // Each row exactly fills its band, top to bottom, as the names beside it do; left to itself, Plotly pads the
+      // range for markers, such as the box charts' hover targets.
+      yaxis: {
+        ...figure.layout.yaxis,
+        showticklabels: false,
+        automargin: false,
+        autorange: false,
+        range: [rows.length - 0.5, -0.5],
+      },
+    },
+  };
+  return (
+    <Box sx={{ display: 'flex' }}>
+      <RowLabels labels={rows} top={top} rowHeight={plotHeight / Math.max(rows.length, 1)} tree={tree} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Plot figure={plain} label={label} />
       </Box>
     </Box>
   );
@@ -183,7 +357,11 @@ function CheckCellView({ cell }: { cell: CheckCell }): React.JSX.Element {
  * cells wrap, so that the table fits beside the page's table of contents; on a narrower screen it scrolls sideways,
  * with the datasets' names kept in view.
  */
-export function HealthTable({ model }: { model: HealthCheckModel }): React.JSX.Element {
+export function HealthTable({ model, tree }: { model: HealthCheckModel; tree: DemoTree }): React.JSX.Element {
+  const indent = anyWithDemos(
+    model.rows.map(row => row.label),
+    tree
+  );
   return (
     <>
       <Box
@@ -210,7 +388,9 @@ export function HealthTable({ model }: { model: HealthCheckModel }): React.JSX.E
           <tbody>
             {model.rows.map(row => (
               <tr key={row.label}>
-                <th scope="row">{row.label}</th>
+                <th scope="row">
+                  <DatasetLabel label={row.label} tree={tree} indent={indent} />
+                </th>
                 {HEALTH_CHECKS.map(check => (
                   <td key={check.key} className={check.key}>
                     <CheckCellView cell={row.cells[check.key]} />
@@ -297,6 +477,8 @@ export const COMPACT_TABLE = {
   '& thead tr > th:first-of-type, & tbody tr:nth-of-type(2n) > th:first-of-type': {
     backgroundImage: STRIPE,
   },
+  // Dataset names line up on the left, so that a demo's indent under its full dataset shows.
+  '& tbody th': { textAlign: 'left' },
 } as const;
 
 /** A plain table, styled like the site's Markdown tables. */

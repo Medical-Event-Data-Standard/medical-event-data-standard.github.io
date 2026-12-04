@@ -1,16 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Box, FormControlLabel, Paper, Switch, Typography, useMediaQuery } from '@mui/material';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Box, Typography, useMediaQuery } from '@mui/material';
 import { usePluginData } from '@docusaurus/useGlobalData';
 import Heading from '@theme/Heading';
 import {
   AGE_FOLLOW_UP_METRICS,
-  type AgeFollowUpMetric,
   type Axis,
   type AxisScale,
   type AxisScales,
   BREADTH_MEASURES,
   type BreadthMeasure,
-  CHART_FONT,
   type ChartModel,
   DESCRIPTION_THRESHOLD,
   ICD_GROUP,
@@ -26,12 +24,12 @@ import {
   coverageChart,
   datasetName,
   ageFollowUpChart,
+  demoParents,
   depthBreadthChart,
   formatDate,
   formatPercent,
   githubRepoUrl,
   healthCheck,
-  INK,
   orderDatasets,
   paceChart,
   perSubjectChart,
@@ -52,19 +50,26 @@ import {
   BubbleKey,
   COMPACT_TABLE,
   ChartSection,
+  DatasetLabel,
   DatasetSelect,
+  type DemoTree,
   ExternalLink,
   HealthTable,
   MetricToggle,
   Plot,
+  RowChart,
+  RowLabels,
   ScaleToggle,
+  anyWithDemos,
 } from './parts';
 
 // The "Dataset statistics" page: charts of the `meds_summary_stats` files that dataset ETLs publish, and of those
 // committed to this site's repository, collected at build time by plugins/etlSummaryStats.ts. Once the page is open,
 // the ETLs' files are reloaded from their repositories' default branches, so the page shows their current versions
-// (see src/lib/etlSummaryStats/live.ts). One filter (include demo datasets) above everything it scopes, then a
-// summary table with each file's provenance, then one section per chart.
+// (see src/lib/etlSummaryStats/live.ts). A summary table with each file's provenance, then one section per chart.
+// Demo datasets are listed under their full datasets, hidden until an arrow beside the full dataset's name in a
+// chart or table shows them there; the charts without rows (the bubble chart and the tail curves) each have a
+// toggle instead.
 
 /**
  * Screens up to this width get the phone layouts: smaller bubbles and labels laid out for a narrow plot in the
@@ -80,7 +85,8 @@ export const SECTIONS = {
   depth: { id: 'depth-breadth', title: 'Depth vs. breadth' },
   perSubject: { id: 'per-subject', title: 'How much data each subject has' },
   pace: { id: 'pace', title: 'Pace of events' },
-  ageFollowUp: { id: 'age-follow-up', title: 'Age and follow-up' },
+  followUp: { id: 'follow-up', title: 'Follow-up' },
+  age: { id: 'age', title: 'Age' },
   coverage: { id: 'record-coverage', title: 'Record coverage' },
   tail: { id: 'code-tail', title: 'How long the tail of codes is' },
   vocabularies: { id: 'vocabularies', title: 'Mapping to vocabularies' },
@@ -117,8 +123,96 @@ const valueAxisSentence = (log: boolean): string =>
     ? 'The axis is logarithmic: each labelled gridline is ten times the last, and the fainter gridlines between them mark 2 to 9 times.'
     : 'The axis is linear, from zero.';
 
+/** Which `meds_summary_stats` writes the follow-ups and ages, for their charts' descriptions. */
+const schemaThreeSentence = (
+  <>
+    <code>meds_summary_stats</code> writes it from version 0.1.0 (stats schema version 3) on, so files written
+    by earlier versions don&apos;t have it.
+  </>
+);
+
+/** How a box chart ranked by median draws each dataset, for its description. */
+const boxSentence =
+  'Each box runs from the 25th to the 75th percentile of subjects, with the median marked inside, and the whiskers reach the 5th and 95th percentiles. The datasets are ranked by their median.';
+
+/** The axis title of the follow-up or age chart, for its label. */
+const ageFollowUpAxis = (key: (typeof AGE_FOLLOW_UP_METRICS)[number]['key']): string =>
+  (AGE_FOLLOW_UP_METRICS.find(m => m.key === key) as (typeof AGE_FOLLOW_UP_METRICS)[number]).axis;
+
 /** The charts whose logarithmic axes can be switched to linear. */
-type ScaledChart = 'size' | 'depth' | 'perSubject' | 'pace' | 'ageFollowUp' | 'tail';
+type ScaledChart = 'size' | 'depth' | 'perSubject' | 'pace' | 'followUp' | 'age' | 'tail';
+
+/** The scale an axis starts out on: logarithmic, except for ages, which span decades rather than magnitudes. */
+const INITIAL_SCALE: Partial<Record<ScaledChart, AxisScale>> = { age: 'linear' };
+
+/** The sections whose rows list datasets, each of which shows the demos of the full datasets opened in it. */
+type NestedSection =
+  | 'files'
+  | 'size'
+  | 'perSubject'
+  | 'pace'
+  | 'followUp'
+  | 'age'
+  | 'coverage'
+  | 'vocabularies'
+  | 'health';
+
+/** The charts without rows, which show all demo datasets or none, by a toggle. */
+type DemoToggleChart = 'depth' | 'tail';
+
+/** The choices of the toggle that shows or hides demo datasets in a chart without rows. */
+const DEMO_CHOICES: { key: 'hide' | 'show'; label: string }[] = [
+  { key: 'hide', label: 'Hide' },
+  { key: 'show', label: 'Show' },
+];
+
+/**
+ * Builds a chart of the datasets `shown`, plus every hidden demo whose full dataset the chart doesn't draw (it has
+ * no arrow there to show it by), which are then drawn on their own rows.
+ */
+function withUnnestedDemos<T>(
+  all: EtlStatsEntry[],
+  shown: EtlStatsEntry[],
+  parents: ReadonlyMap<string, string>,
+  build: (entries: EtlStatsEntry[]) => T,
+  rowsOf: (model: T) => readonly string[]
+): T {
+  const model = build(shown);
+  const drawn = new Set(rowsOf(model));
+  const unnested = all.filter(entry => {
+    const parent = parents.get(entry.label);
+    return parent !== undefined && !shown.includes(entry) && !drawn.has(parent);
+  });
+  return unnested.length === 0 ? model : build(all.filter(e => shown.includes(e) || unnested.includes(e)));
+}
+
+/** The rows of a chart with one row per dataset. */
+const chartRows = (model: ChartModel): readonly string[] => model.rows ?? [];
+
+/** No full dataset's demos shown. */
+const NONE_OPEN: readonly string[] = [];
+
+/** Every full dataset's demos shown. */
+const ALL_OPEN = 'all';
+
+/**
+ * The datasets a section shows: every full dataset, demos without one, and the demos of those in `open` (all, for
+ * `ALL_OPEN`). The list is the same object until one of these changes.
+ */
+function useShown(
+  entries: EtlStatsEntry[],
+  parents: ReadonlyMap<string, string>,
+  open: readonly string[] | typeof ALL_OPEN = NONE_OPEN
+): EtlStatsEntry[] {
+  return useMemo(
+    () =>
+      entries.filter(entry => {
+        const parent = parents.get(entry.label);
+        return parent === undefined || open === ALL_OPEN || open.includes(parent);
+      }),
+    [entries, parents, open]
+  );
+}
 
 /** Below this width the summary table stacks each dataset's cells, each after its heading, rather than scrolling. */
 const STACKED = '@media (max-width: 599.95px)';
@@ -166,8 +260,12 @@ const SUMMARY_TABLE = {
 const SUMMARY_COLUMNS = ['Dataset name and version', 'Stats file', 'Extracted', 'Schema'] as const;
 
 /** Which dataset, file and repository each dataset's numbers come from, and when they were extracted. */
-function SummaryTable({ entries }: { entries: EtlStatsEntry[] }): React.JSX.Element {
+function SummaryTable({ entries, tree }: { entries: EtlStatsEntry[]; tree: DemoTree }): React.JSX.Element {
   const [nameColumn, fileColumn, extractedColumn, schemaColumn] = SUMMARY_COLUMNS;
+  const indent = anyWithDemos(
+    entries.map(entry => entry.label),
+    tree
+  );
   return (
     <Box sx={SUMMARY_TABLE}>
       <table aria-label="Datasets and their stats files">
@@ -184,7 +282,9 @@ function SummaryTable({ entries }: { entries: EtlStatsEntry[] }): React.JSX.Elem
         <tbody>
           {entries.map(entry => (
             <tr key={entry.id}>
-              <th scope="row">{entry.label}</th>
+              <th scope="row">
+                <DatasetLabel label={entry.label} tree={tree} indent={indent} />
+              </th>
               {/* Each cell holds one element, the second column of its row when the table is stacked. */}
               <td className="dataset-name" data-label={nameColumn}>
                 <span>
@@ -215,40 +315,6 @@ function SummaryTable({ entries }: { entries: EtlStatsEntry[] }): React.JSX.Elem
           ))}
         </tbody>
       </table>
-    </Box>
-  );
-}
-
-/**
- * A chart's row names, set beside it rather than in it, so that they stay in view when it scrolls sideways, in
- * the chart's font. Screen readers get the chart's own label instead.
- */
-function RowLabels({
-  labels,
-  top,
-  rowHeight,
-}: {
-  labels: string[];
-  top: number;
-  rowHeight: number;
-}): React.JSX.Element {
-  return (
-    <Box
-      aria-hidden="true"
-      sx={{
-        flex: 'none',
-        pt: `${top}px`,
-        pr: 1,
-        textAlign: 'right',
-        font: `12px ${CHART_FONT}`,
-        color: INK.primary,
-      }}
-    >
-      {labels.map(label => (
-        <Box key={label} sx={{ height: rowHeight, lineHeight: `${rowHeight}px`, whiteSpace: 'nowrap' }}>
-          {label}
-        </Box>
-      ))}
     </Box>
   );
 }
@@ -326,9 +392,10 @@ export function liveNote(state: LiveState, tracked: number): string {
 export default function DatasetStatistics(): React.JSX.Element {
   const data = usePluginData(ETL_SUMMARY_STATS_PLUGIN) as EtlStatsPageData | undefined;
   const liveState = useLiveStats(data);
-  const [includeDemo, setIncludeDemo] = useState(true);
+  // The full datasets whose demos each section shows, and whether the charts without rows show demos.
+  const [openDemos, setOpenDemos] = useState<Partial<Record<NestedSection, string[]>>>({});
+  const [demosShown, setDemosShown] = useState<Partial<Record<DemoToggleChart, boolean>>>({});
   const [perSubjectMetric, setPerSubjectMetric] = useState<PerSubjectMetric>('events');
-  const [ageFollowUpMetric, setAgeFollowUpMetric] = useState<AgeFollowUpMetric>('followUpDays');
   const [breadth, setBreadth] = useState<BreadthMeasure>('subjects');
   const [bubbleSize, setBubbleSize] = useState<BreadthMeasure>('uniqueCodes');
   const [missingCodes, setMissingCodes] = useState<MissingCodesView>('share');
@@ -340,34 +407,112 @@ export default function DatasetStatistics(): React.JSX.Element {
   // The current versions of the ETLs' files once they are loaded, else those the build collected.
   const datasets = liveState.status === 'done' ? liveState.live.datasets : data?.datasets;
   const allEntries = useMemo(() => orderDatasets(datasets ?? []), [datasets]);
-  const entries = useMemo(
-    () => allEntries.filter(entry => includeDemo || entry.variant !== 'demo'),
-    [allEntries, includeDemo]
+  const parents = useMemo(() => demoParents(allEntries), [allEntries]);
+  const demos = useMemo(() => {
+    const byParent = new Map<string, string[]>();
+    for (const [demo, parent] of parents) byParent.set(parent, [...(byParent.get(parent) ?? []), demo]);
+    return byParent;
+  }, [parents]);
+  const toggleDemos = useCallback(
+    (section: NestedSection, parent: string) =>
+      setOpenDemos(prev => {
+        const open = prev[section] ?? NONE_OPEN;
+        return {
+          ...prev,
+          [section]: open.includes(parent) ? open.filter(label => label !== parent) : [...open, parent],
+        };
+      }),
+    []
   );
-  const scaleOf = (chart: ScaledChart, axis: Axis): AxisScale => scales[chart]?.[axis] ?? 'log';
-  const size = useMemo(() => sizeChart(entries, scales.size?.x), [entries, scales.size]);
+  // Each section's tree. Each section's datasets stay the same list until its own demos are opened or closed, so
+  // only its chart is redrawn.
+  const treeOf = (section: NestedSection): DemoTree => ({
+    parents,
+    demos,
+    open: openDemos[section] ?? NONE_OPEN,
+    onToggle: parent => toggleDemos(section, parent),
+  });
+  const filesEntries = useShown(allEntries, parents, openDemos.files);
+  const sizeEntries = useShown(allEntries, parents, openDemos.size);
+  const perSubjectEntries = useShown(allEntries, parents, openDemos.perSubject);
+  const paceEntries = useShown(allEntries, parents, openDemos.pace);
+  const followUpEntries = useShown(allEntries, parents, openDemos.followUp);
+  const ageEntries = useShown(allEntries, parents, openDemos.age);
+  const coverageEntries = useShown(allEntries, parents, openDemos.coverage);
+  const vocabularyEntries = useShown(allEntries, parents, openDemos.vocabularies);
+  const healthEntries = useShown(allEntries, parents, openDemos.health);
+  const depthEntries = useShown(allEntries, parents, demosShown.depth ? ALL_OPEN : NONE_OPEN);
+  const tailEntries = useShown(allEntries, parents, demosShown.tail ? ALL_OPEN : NONE_OPEN);
+  const scaleOf = (chart: ScaledChart, axis: Axis): AxisScale =>
+    scales[chart]?.[axis] ?? INITIAL_SCALE[chart] ?? 'log';
+  const size = useMemo(
+    () => withUnnestedDemos(allEntries, sizeEntries, parents, e => sizeChart(e, scales.size?.x), chartRows),
+    [allEntries, sizeEntries, parents, scales.size]
+  );
   const depth = useMemo(
-    () => depthBreadthChart(entries, { narrow, breadth, size: bubbleSize, scales: scales.depth }),
-    [entries, narrow, breadth, bubbleSize, scales.depth]
+    () => depthBreadthChart(depthEntries, { narrow, breadth, size: bubbleSize, scales: scales.depth }),
+    [depthEntries, narrow, breadth, bubbleSize, scales.depth]
   );
   const perSubject = useMemo(
-    () => perSubjectChart(entries, perSubjectMetric, scales.perSubject?.x),
-    [entries, perSubjectMetric, scales.perSubject]
+    () =>
+      withUnnestedDemos(
+        allEntries,
+        perSubjectEntries,
+        parents,
+        e => perSubjectChart(e, perSubjectMetric, scales.perSubject?.x),
+        chartRows
+      ),
+    [allEntries, perSubjectEntries, parents, perSubjectMetric, scales.perSubject]
   );
-  const pace = useMemo(() => paceChart(entries, scales.pace?.x), [entries, scales.pace]);
-  const ageFollowUp = useMemo(
-    () => ageFollowUpChart(entries, ageFollowUpMetric, scales.ageFollowUp?.x),
-    [entries, ageFollowUpMetric, scales.ageFollowUp]
+  const pace = useMemo(
+    () => withUnnestedDemos(allEntries, paceEntries, parents, e => paceChart(e, scales.pace?.x), chartRows),
+    [allEntries, paceEntries, parents, scales.pace]
   );
-  const coverage = useMemo(() => coverageChart(entries), [entries]);
+  const followUpScale = scales.followUp?.x;
+  const followUp = useMemo(
+    () =>
+      withUnnestedDemos(
+        allEntries,
+        followUpEntries,
+        parents,
+        e => ageFollowUpChart(e, 'followUpDays', followUpScale),
+        chartRows
+      ),
+    [allEntries, followUpEntries, parents, followUpScale]
+  );
+  const ageScale = scales.age?.x ?? INITIAL_SCALE.age;
+  const age = useMemo(
+    () =>
+      withUnnestedDemos(
+        allEntries,
+        ageEntries,
+        parents,
+        e => ageFollowUpChart(e, 'ageYears', ageScale),
+        chartRows
+      ),
+    [allEntries, ageEntries, parents, ageScale]
+  );
+  const coverage = useMemo(
+    () => withUnnestedDemos(allEntries, coverageEntries, parents, coverageChart, chartRows),
+    [allEntries, coverageEntries, parents]
+  );
   const datasetLabels = useMemo(() => allEntries.map(entry => entry.label), [allEntries]);
-  const shownLabels = useMemo(() => entries.map(entry => entry.label), [entries]);
   const codeTail = useMemo(
-    () => codeTailChart(entries, highlight, datasetLabels, { narrow, scales: scales.tail }),
-    [entries, highlight, datasetLabels, narrow, scales.tail]
+    () => codeTailChart(tailEntries, highlight, datasetLabels, { narrow, scales: scales.tail }),
+    [tailEntries, highlight, datasetLabels, narrow, scales.tail]
   );
-  const vocabularies = useMemo(() => vocabularyChart(entries), [entries]);
-  const health = useMemo(() => healthCheck(entries, { missingCodes }), [entries, missingCodes]);
+  const vocabularies = useMemo(
+    () =>
+      withUnnestedDemos(
+        allEntries,
+        vocabularyEntries,
+        parents,
+        vocabularyChart,
+        model => model.rowLabels.labels
+      ),
+    [allEntries, vocabularyEntries, parents]
+  );
+  const health = useMemo(() => healthCheck(healthEntries, { missingCodes }), [healthEntries, missingCodes]);
 
   if (!data || data.datasets.length === 0) {
     return (
@@ -392,11 +537,27 @@ export default function DatasetStatistics(): React.JSX.Element {
       />
     ));
 
-  const hasDemo = allEntries.some(entry => entry.variant === 'demo');
+  const nestedDemos = [...parents.keys()];
   const minCellSizes = [...new Set(allEntries.map(entry => entry.minCellSize).filter(n => n !== null))];
-  const problems = entries.filter(entry => entry.problem);
+  const problems = filesEntries.filter(entry => entry.problem);
   const missing = data.reposWithoutStats;
-  const overridden = entries.some(entry => entry.datasetOverride);
+  const overridden = filesEntries.some(entry => entry.datasetOverride);
+  /** The toggle that shows or hides the demo datasets in a chart without rows. */
+  const demoToggle = (chart: DemoToggleChart): React.ReactNode =>
+    nestedDemos.length > 0 && (
+      <MetricToggle
+        key="demos"
+        label="Demo datasets"
+        options={DEMO_CHOICES}
+        value={demosShown[chart] ? 'show' : 'hide'}
+        onChange={choice => setDemosShown(prev => ({ ...prev, [chart]: choice === 'show' }))}
+      />
+    );
+  /** A chart with one row per dataset, with an arrow on each full dataset that shows its demos below it. */
+  const rowChart = (section: NestedSection, model: ChartModel, label: string): React.ReactNode =>
+    model.figure && (
+      <RowChart figure={model.figure} rows={model.rows ?? []} label={label} tree={treeOf(section)} />
+    );
   const measure = (key: BreadthMeasure) =>
     BREADTH_MEASURES.find(option => option.key === key) as (typeof BREADTH_MEASURES)[number];
   const across = measure(breadth);
@@ -431,22 +592,20 @@ export default function DatasetStatistics(): React.JSX.Element {
         of a dataset counts as one event, including rows that share a subject and time.
       </Alert>
 
-      {hasDemo && (
-        <Paper variant="outlined" sx={{ px: 2, py: 0.5, mb: 2 }}>
-          <FormControlLabel
-            control={
-              <Switch checked={includeDemo} onChange={event => setIncludeDemo(event.target.checked)} />
-            }
-            label="Include demo datasets (small, openly available samples)"
-          />
-        </Paper>
+      {nestedDemos.length > 0 && (
+        <Typography variant="body2" color="text.secondary" component="p" sx={{ mb: 2 }}>
+          Demo datasets, small and openly available samples of a full dataset ({listOf(nestedDemos)}), are
+          listed under their full dataset in each chart and table. Click the arrow beside the full
+          dataset&apos;s name to show its demo below it; the charts without one row per dataset have a toggle
+          instead.
+        </Typography>
       )}
 
       <Box component="section" aria-labelledby={SECTIONS.files.id} sx={{ mb: 5 }}>
         <Heading as="h2" id={SECTIONS.files.id}>
           {SECTIONS.files.title}
         </Heading>
-        <SummaryTable entries={entries} />
+        <SummaryTable entries={filesEntries} tree={treeOf('files')} />
         {overridden && (
           <Typography variant="body2" color="text.secondary" component="p" sx={{ mt: 1 }}>
             {OVERRIDE_MARK} Set in this site&apos;s configuration (
@@ -476,7 +635,7 @@ export default function DatasetStatistics(): React.JSX.Element {
       <DatasetLocations
         {...SECTIONS.locations}
         config={data.locations ?? NO_LOCATIONS}
-        labels={shownLabels}
+        labels={datasetLabels}
       />
 
       <ChartSection
@@ -486,12 +645,7 @@ export default function DatasetStatistics(): React.JSX.Element {
         skipped={size.skipped}
         table={size.table}
       >
-        {size.figure && (
-          <Plot
-            figure={size.figure}
-            label="Events and unique codes per dataset, grouped bars, most events first"
-          />
-        )}
+        {rowChart('size', size, 'Events and unique codes per dataset, grouped bars, most events first')}
       </ChartSection>
 
       <ChartSection
@@ -514,6 +668,7 @@ export default function DatasetStatistics(): React.JSX.Element {
               onChange={setBubbleSize}
             />,
             ...scaleToggles('depth', depth),
+            demoToggle('depth'),
           ]
         }
         skipped={depth.skipped}
@@ -547,11 +702,10 @@ export default function DatasetStatistics(): React.JSX.Element {
         skipped={perSubject.skipped}
         table={perSubject.table}
       >
-        {perSubject.figure && (
-          <Plot
-            figure={perSubject.figure}
-            label={`${(PER_SUBJECT_METRICS.find(m => m.key === perSubjectMetric) as { axis: string }).axis}, box chart per dataset`}
-          />
+        {rowChart(
+          'perSubject',
+          perSubject,
+          `${(PER_SUBJECT_METRICS.find(m => m.key === perSubjectMetric) as { axis: string }).axis}, box chart per dataset`
         )}
       </ChartSection>
 
@@ -576,57 +730,49 @@ export default function DatasetStatistics(): React.JSX.Element {
         skipped={pace.skipped}
         table={pace.table}
       >
-        {pace.figure && <Plot figure={pace.figure} label={`${PACE_LABEL}, box chart per dataset`} />}
+        {rowChart('pace', pace, `${PACE_LABEL}, box chart per dataset`)}
       </ChartSection>
 
       <ChartSection
-        {...SECTIONS.ageFollowUp}
+        {...SECTIONS.followUp}
         description={
           <>
-            {ageFollowUpMetric === 'followUpDays' ? (
-              <>
-                How long each dataset observed its subjects: each subject&apos;s follow-up, the days from
-                their earliest to their latest timed event, as <code>per_subject.follow_up_days</code> in a
-                stats file gives it. Unlike the record span above, it leaves out birth and death records, so
-                that birth dates and registry deaths don&apos;t stretch it. A subject whose events all share
-                one time has a follow-up of zero.
-              </>
-            ) : (
-              <>
-                How old each dataset&apos;s subjects were: each subject&apos;s age in years halfway through
-                their follow-up, counted from their birth record, as <code>per_subject.age_years</code> in a
-                stats file gives it. Subjects without a birth record have no age and aren&apos;t counted. Ages
-                of 90 or more are counted as 90, as HIPAA&apos;s Safe Harbor method requires, so a percentile
-                of 90 means 90 or older.
-              </>
-            )}{' '}
-            <code>meds_summary_stats</code> writes both from version 0.1.0 (stats schema version 3) on, so
-            files written by earlier versions don&apos;t have them. Each box runs from the 25th to the 75th
-            percentile of subjects, with the median marked inside, and the whiskers reach the 5th and 95th
-            percentiles. The datasets are ranked by their median.
-            {ageFollowUp.figure ? ` ${valueAxisSentence(isLog('ageFollowUp', ageFollowUp))}` : ''}
+            How long each dataset observed its subjects: each subject&apos;s follow-up, the days from their
+            earliest to their latest timed event, as <code>per_subject.follow_up_days</code> in a stats file
+            gives it. Unlike the record span above, it leaves out birth and death records, so that birth dates
+            and registry deaths don&apos;t stretch it. A subject whose events all share one time has a
+            follow-up of zero. {schemaThreeSentence} {boxSentence}
+            {followUp.figure
+              ? ` ${valueAxisSentence(isLog('followUp', followUp))}${isLog('followUp', followUp) ? '' : ' It is labelled in years of 365.25 days.'}`
+              : ''}
           </>
         }
-        controls={[
-          <MetricToggle
-            key="metric"
-            label="Measure"
-            options={AGE_FOLLOW_UP_METRICS}
-            value={ageFollowUpMetric}
-            onChange={setAgeFollowUpMetric}
-          />,
-          ...scaleToggles('ageFollowUp', ageFollowUp),
-        ]}
-        notes={ageFollowUp.notes}
-        skipped={ageFollowUp.skipped}
-        table={ageFollowUp.table}
+        controls={scaleToggles('followUp', followUp)}
+        notes={followUp.notes}
+        skipped={followUp.skipped}
+        table={followUp.table}
       >
-        {ageFollowUp.figure && (
-          <Plot
-            figure={ageFollowUp.figure}
-            label={`${(AGE_FOLLOW_UP_METRICS.find(m => m.key === ageFollowUpMetric) as { axis: string }).axis}, box chart per dataset`}
-          />
-        )}
+        {rowChart('followUp', followUp, `${ageFollowUpAxis('followUpDays')}, box chart per dataset`)}
+      </ChartSection>
+
+      <ChartSection
+        {...SECTIONS.age}
+        description={
+          <>
+            How old each dataset&apos;s subjects were: each subject&apos;s age in years halfway through their
+            follow-up, counted from their birth record, as <code>per_subject.age_years</code> in a stats file
+            gives it. Subjects without a birth record have no age and aren&apos;t counted. Ages of 90 or more
+            are counted as 90, as HIPAA&apos;s Safe Harbor method requires, so a percentile of 90 means 90 or
+            older. {schemaThreeSentence} {boxSentence}
+            {age.figure ? ` ${valueAxisSentence(isLog('age', age))}` : ''}
+          </>
+        }
+        controls={scaleToggles('age', age)}
+        notes={age.notes}
+        skipped={age.skipped}
+        table={age.table}
+      >
+        {rowChart('age', age, `${ageFollowUpAxis('ageYears')}, box chart per dataset`)}
       </ChartSection>
 
       <ChartSection
@@ -634,7 +780,7 @@ export default function DatasetStatistics(): React.JSX.Element {
         description="Birth, Death and Static: the share of subjects with a birth record, a death record and static (time-less) data. Numeric: the share of events that carry a numeric value. Darker cells are higher shares."
         skipped={coverage.skipped}
       >
-        {coverage.figure && <Plot figure={coverage.figure} label="Record coverage per dataset, heatmap" />}
+        {rowChart('coverage', coverage, 'Record coverage per dataset, heatmap')}
       </ChartSection>
 
       <ChartSection
@@ -667,6 +813,7 @@ export default function DatasetStatistics(): React.JSX.Element {
               onChange={value => setHighlight(value || null)}
             />,
             ...scaleToggles('tail', codeTail),
+            demoToggle('tail'),
           ]
         }
         skipped={codeTail.skipped}
@@ -724,7 +871,7 @@ export default function DatasetStatistics(): React.JSX.Element {
                 Scroll the heatmap sideways to see every vocabulary.
               </Typography>
               <Box sx={{ display: 'flex' }}>
-                <RowLabels {...vocabularies.rowLabels} />
+                <RowLabels {...vocabularies.rowLabels} tree={treeOf('vocabularies')} />
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Plot
                     figure={vocabularies.figure}
@@ -776,7 +923,7 @@ export default function DatasetStatistics(): React.JSX.Element {
         }
         skipped={health.skipped}
       >
-        <HealthTable model={health} />
+        <HealthTable model={health} tree={treeOf('health')} />
       </ChartSection>
     </div>
   );
