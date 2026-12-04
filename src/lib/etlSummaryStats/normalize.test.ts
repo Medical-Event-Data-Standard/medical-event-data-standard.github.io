@@ -411,12 +411,25 @@ describe('normalizeStatsDocument', () => {
     });
   });
 
-  it('keeps a document with an unknown schema version, without stats, and says why', () => {
-    const doc = normalizeStatsDocument(statsDocument({ stats_schema_version: 4 }));
-    expect(doc.stats).toBeNull();
-    expect(doc.schemaVersion).toBe(4);
-    expect(doc.problem).toMatch(
-      /schema version is 4, which this page cannot read yet \(it reads versions 1, 2 and 3\)/
+  it('reads a newer schema version as the newest it knows, with a caveat, rather than leaving it out', () => {
+    const newer = statsDocumentV3({ stats_schema_version: 4, meds_summary_stats_version: '0.2.0' });
+    const doc = normalizeStatsDocument(newer);
+    expect(doc).toMatchObject({ schemaVersion: 4, toolVersion: '0.2.0', problem: null });
+    expect(doc.stats).toEqual(normalizeStatsDocument(statsDocumentV3()).stats);
+    expect(doc.caveat).toBe(
+      'Its stats schema version is 4, newer than this page knows (it reads versions 1, 2 and 3), so its ' +
+        'numbers are read as in version 3. A field whose meaning changed in version 4 could be shown wrongly.'
+    );
+    // A version the page knows has no caveat.
+    expect(normalizeStatsDocument(statsDocumentV3()).caveat).toBeNull();
+  });
+
+  it('keeps a document with a schema version below any it knows, without stats, and says why', () => {
+    const doc = normalizeStatsDocument(statsDocument({ stats_schema_version: 0 }));
+    expect(doc).toMatchObject({ schemaVersion: 0, stats: null, caveat: null });
+    expect(doc.problem).toBe(
+      'Its stats schema version is 0, which no meds_summary_stats release writes (this page reads versions 1, 2 ' +
+        'and 3).'
     );
   });
 

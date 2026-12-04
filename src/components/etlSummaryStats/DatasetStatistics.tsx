@@ -540,6 +540,7 @@ export default function DatasetStatistics(): React.JSX.Element {
   const nestedDemos = [...parents.keys()];
   const minCellSizes = [...new Set(allEntries.map(entry => entry.minCellSize).filter(n => n !== null))];
   const problems = filesEntries.filter(entry => entry.problem);
+  const caveats = filesEntries.filter(entry => entry.caveat);
   const missing = data.reposWithoutStats;
   const overridden = filesEntries.some(entry => entry.datasetOverride);
   /** The toggle that shows or hides the demo datasets in a chart without rows. */
@@ -615,6 +616,11 @@ export default function DatasetStatistics(): React.JSX.Element {
         {problems.map(entry => (
           <Alert key={entry.id} severity="warning" sx={{ mt: 1 }}>
             <strong>{entry.label}</strong>: {entry.problem} It is listed here but left out of the charts.
+          </Alert>
+        ))}
+        {caveats.map(entry => (
+          <Alert key={entry.id} severity="info" sx={{ mt: 1 }}>
+            <strong>{entry.label}</strong>: {entry.caveat}
           </Alert>
         ))}
         {missing.length > 0 && (

@@ -469,7 +469,7 @@ describe('collectEtlStats', () => {
     ]);
   });
 
-  it('keeps a file with an unsupported schema version, as a problem rather than a failure', async () => {
+  it('charts a file with a newer schema version, noting it in the build log rather than failing', async () => {
     const fetchFn = fakeGitHub({
       [treeUrl('org/Next')]: response(200, tree(['full_summary_stats.json'])),
       [rawUrl('org/Next', 'full_summary_stats.json')]: response(
@@ -479,9 +479,13 @@ describe('collectEtlStats', () => {
     });
     const result = await collectEtlStats([repo('org/Next')], null, { fetchFn });
     expect(result.failures).toEqual([]);
-    expect(result.datasets[0]).toMatchObject({ schemaVersion: 4, stats: null });
+    expect(result.datasets[0]).toMatchObject({ schemaVersion: 4, problem: null });
+    expect(result.datasets[0].stats).not.toBeNull();
+    expect(result.datasets[0].caveat).toMatch(/newer than this page knows/);
     expect(result.problems).toEqual([
-      expect.stringMatching(/^Next \(full_summary_stats\.json\): .*schema version is 4/),
+      expect.stringMatching(
+        /^Next \(full_summary_stats\.json\): .*schema version is 4, newer than this page knows/
+      ),
     ]);
   });
 });
@@ -799,13 +803,16 @@ describe('loading', () => {
       expect(result.data.datasets[0]).not.toHaveProperty('datasetOverride');
     });
 
-    it('keeps one with a schema version the page cannot read, as a problem', async () => {
+    it('charts one with a newer schema version, noting it in the build log', async () => {
       await write(ETL_STATS_YAML, config());
       await write(HERE, JSON.stringify(statsDocument({ stats_schema_version: 4 })));
       const result = await loadEtlStats(siteDir, { source: 'live', env: {}, fetchFn: github(), now });
       expect(result.warning).toBe(true);
-      expect(result.data.datasets[1]).toMatchObject({ label: 'Here', schemaVersion: 4, stats: null });
-      expect(result.message).toContain(`Here (${HERE}): Its stats schema version is 4`);
+      expect(result.data.datasets[1]).toMatchObject({ label: 'Here', schemaVersion: 4, problem: null });
+      expect(result.data.datasets[1].stats).not.toBeNull();
+      expect(result.message).toContain(
+        `Here (${HERE}): Its stats schema version is 4, newer than this page knows`
+      );
     });
 
     it.each([

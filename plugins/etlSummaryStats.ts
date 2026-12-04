@@ -569,8 +569,9 @@ export async function collectEtlStats(
           throw new Error('it is not valid JSON');
         }
         const normalized = normalizeStatsDocument(doc);
-        if (normalized.problem)
-          result.problems.push(`${target.label} (${target.path}): ${normalized.problem}`);
+        // A caveat is logged too, so that a newer schema version prompts an update of this site.
+        const note = normalized.problem ?? normalized.caveat;
+        if (note) result.problems.push(`${target.label} (${target.path}): ${note}`);
         datasets.push({ ...target, ...normalized });
       } catch (err) {
         result.failures.push(`${repo.githubRepo}/${target.path}: ${errorMessage(err)}`);
@@ -638,7 +639,8 @@ export async function readLocalStats(
         throw new Error('it is not valid JSON');
       }
       const normalized = normalizeStatsDocument(doc);
-      if (normalized.problem) problems.push(`${file.label} (${file.path}): ${normalized.problem}`);
+      const note = normalized.problem ?? normalized.caveat;
+      if (note) problems.push(`${file.label} (${file.path}): ${note}`);
       datasets.push({
         id: statsFileId(SITE_GITHUB_REPO, file.path),
         host: 'site',

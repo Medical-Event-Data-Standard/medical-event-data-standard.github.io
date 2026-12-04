@@ -236,6 +236,11 @@ export interface EtlStatsEntry {
   stats: EtlStats | null;
   /** Why `stats` is null, shown on the page. */
   problem: string | null;
+  /**
+   * Why `stats` should be read with care, shown on the page: e.g. the file has a newer schema version than the page
+   * knows, so it is read as the newest it does. Absent (not just null) in stats collected before the page set it.
+   */
+  caveat?: string | null;
 }
 
 /** An ETL repository that was searched but has no stats file (yet). */
