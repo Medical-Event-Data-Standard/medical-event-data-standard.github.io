@@ -882,6 +882,8 @@ interface DistributionSpec {
   format: (value: number) => string;
   /** Whether datasets are ranked by their median, largest first, rather than listed largest dataset first. */
   ranked: boolean;
+  /** Whether the value axis is always linear, with no log toggle, e.g. for ages. */
+  linearOnly?: boolean;
 }
 
 /**
@@ -889,7 +891,7 @@ interface DistributionSpec {
  * inside it is the median, and the whiskers reach the 5th and 95th percentiles (there are no minima or maxima:
  * `meds_summary_stats` never publishes extremes). Where a file leaves out the 5th or 95th percentile (see
  * `Distribution`), that whisker isn't drawn, and a note says so. The value axis is logarithmic unless `scale` is
- * linear.
+ * linear or the spec is `linearOnly`.
  */
 function distributionChart(entries: EtlStatsEntry[], spec: DistributionSpec, scale: AxisScale): ChartModel {
   const { drawn, skipped } = partition(orderDatasets(entries), (stats, entry) => {
@@ -968,13 +970,29 @@ function distributionChart(entries: EtlStatsEntry[], spec: DistributionSpec, sca
         }),
       ],
       layout: baseLayout(drawn.length, {
-        xaxis: valueAxis(extremes, spec.axis, scale),
+        xaxis: valueAxis(extremes, spec.axis, spec.linearOnly ? 'linear' : scale),
       }),
     },
     skipped,
     table,
-    logAxes: canBeLog(extremes) ? ['x'] : [],
+    logAxes: !spec.linearOnly && canBeLog(extremes) ? ['x'] : [],
     notes,
+  };
+}
+
+/**
+ * Pools the datasets that a chart skips for one reason, `missing`, into a single note with the plural `pooled`
+ * reason, since many files lack a distribution that only newer versions of `meds_summary_stats` write.
+ */
+function poolMissing(model: ChartModel, missing: string, pooled: string): ChartModel {
+  const without = model.skipped.filter(s => s.reason === missing);
+  if (without.length < 2) return model;
+  return {
+    ...model,
+    skipped: [
+      { label: without.map(s => s.label).join(', '), reason: pooled },
+      ...model.skipped.filter(s => s.reason !== missing),
+    ],
   };
 }
 
@@ -1033,23 +1051,119 @@ export function paceChart(entries: EtlStatsEntry[], scale: AxisScale = 'log'): C
     scale
   );
   // Many files lack the rate: one note for all of them.
-  const without = model.skipped.filter(s => s.reason === missing);
-  if (without.length < 2) return model;
-  return {
-    ...model,
-    skipped: [
-      {
-        label: without.map(s => s.label).join(', '),
-        reason:
-          'Their stats files have no per-subject events per day (per_subject.measurements_per_day), which ' +
-          'meds_summary_stats writes from version 0.0.4 on.',
-      },
-      ...model.skipped.filter(s => s.reason !== missing),
-    ],
-  };
+  return poolMissing(
+    model,
+    missing,
+    'Their stats files have no per-subject events per day (per_subject.measurements_per_day), which ' +
+      'meds_summary_stats writes from version 0.0.4 on.'
+  );
 }
 
-// ─── 5. Record coverage ─────────────────────────────────────────
+// ─── 5. Age and follow-up ───────────────────────────────────────
+
+export type AgeFollowUpMetric = 'followUpDays' | 'ageYears';
+
+/** `meds_summary_stats` counts every age of 90 or more as 90. */
+export const AGE_TOP_CODE = 90;
+
+export const AGE_FOLLOW_UP_METRICS: {
+  key: AgeFollowUpMetric;
+  label: string;
+  axis: string;
+  /** The field of a stats file, and what the page calls it, for the note on files without it. */
+  field: string;
+  noun: string;
+  /** Who `n` counts. */
+  subjects: string;
+  /** For the note on withheld quantiles: "the ages". */
+  of: string;
+  /** "a follow-up", "an age": for the note on suppressed quantiles. */
+  article: string;
+  linearOnly: boolean;
+}[] = [
+  {
+    key: 'followUpDays',
+    label: 'Follow-up',
+    axis: 'Days of follow-up per subject',
+    field: 'follow_up_days',
+    noun: 'follow-up',
+    subjects: 'Subjects with a follow-up',
+    of: 'follow-ups',
+    article: 'a follow-up',
+    linearOnly: false,
+  },
+  {
+    key: 'ageYears',
+    label: 'Age',
+    axis: 'Age in years at the middle of follow-up',
+    field: 'age_years',
+    noun: 'age',
+    subjects: 'Subjects with an age',
+    of: 'ages',
+    article: 'an age',
+    // Ages span a few decades from zero, not orders of magnitude.
+    linearOnly: true,
+  },
+];
+
+/**
+ * Who the datasets' subjects are and how long they were observed: each subject's follow-up
+ * (`per_subject.follow_up_days`) or their age at its middle (`per_subject.age_years`), drawn as boxes from the
+ * published quantiles like `perSubjectChart`, ranked by median. `meds_summary_stats` writes both from version 0.1.0
+ * (stats schema version 3) on. Follow-ups run from hours in an ICU to decades in a registry, so their axis is logarithmic unless
+ * `scale` is linear; ages are always on a linear axis. Ages of 90 or more count as 90, and a note names the datasets
+ * where a drawn percentile reaches that cap.
+ */
+export function ageFollowUpChart(
+  entries: EtlStatsEntry[],
+  metric: AgeFollowUpMetric,
+  scale: AxisScale = 'log'
+): ChartModel {
+  const meta = AGE_FOLLOW_UP_METRICS.find(m => m.key === metric) as (typeof AGE_FOLLOW_UP_METRICS)[number];
+  const written = `which meds_summary_stats writes from version 0.1.0 on.`;
+  const missing = `Its stats file has no per-subject ${meta.noun} (per_subject.${meta.field}), ${written}`;
+  const model = distributionChart(
+    entries,
+    {
+      pick: stats => stats.perSubject[metric],
+      missing,
+      suppressed: `Suppressed: too few subjects have ${meta.article}, so its quantiles are withheld.`,
+      subjects: meta.subjects,
+      of: meta.of,
+      axis: meta.axis,
+      format: formatRatio,
+      ranked: true,
+      linearOnly: meta.linearOnly,
+    },
+    scale
+  );
+  const pooled = poolMissing(
+    model,
+    missing,
+    `Their stats files have no per-subject ${meta.noun} (per_subject.${meta.field}), ${written}`
+  );
+  if (metric !== 'ageYears') return pooled;
+  const reachesCap = new Set(
+    entries
+      .filter(entry => {
+        const ages = entry.stats?.perSubject.ageYears;
+        return ages && !ages.suppressed && [ages.p75, ages.p95].some(p => p !== null && p >= AGE_TOP_CODE);
+      })
+      .map(entry => entry.label)
+  );
+  // In the chart's order.
+  const capped = model.table.rows.map(([label]) => label).filter(label => reachesCap.has(label));
+  const topCoded =
+    capped.length > 0
+      ? [
+          `Ages of ${AGE_TOP_CODE} or more are counted as ${AGE_TOP_CODE} by meds_summary_stats, so a percentile ` +
+            `of ${AGE_TOP_CODE} means "${AGE_TOP_CODE} or older": ${capped.join(', ')}.`,
+        ]
+      : [];
+  return { ...pooled, notes: [...(pooled.notes ?? []), ...topCoded] };
+}
+
+// ─── 6. Record coverage ─────────────────────────────────────────
 
 const COVERAGE_COLUMNS: {
   label: string;
@@ -1140,7 +1254,7 @@ export function coverageChart(entries: EtlStatsEntry[]): ChartModel {
   };
 }
 
-// ─── 6. The tail of codes ───────────────────────────────────────
+// ─── 7. The tail of codes ───────────────────────────────────────
 
 export interface CodeTailPoint {
   /** The number of most frequent codes, N. */
@@ -1384,7 +1498,7 @@ export function codeTailChart(
   };
 }
 
-// ─── 7. Mapping to vocabularies ─────────────────────────────────
+// ─── 8. Mapping to vocabularies ─────────────────────────────────
 
 /** Shares are shaded on a log scale from this share (0.01%) to 100%, so that small vocabularies still show. */
 const VOCABULARY_SHADE_FLOOR = 1e-4;
@@ -1745,7 +1859,7 @@ export function vocabularyChart(entries: EtlStatsEntry[]): VocabularyModel {
   };
 }
 
-// ─── 8. Health check ────────────────────────────────────────────
+// ─── 9. Health check ────────────────────────────────────────────
 
 /** `pass` and `warn` are checks; `info` is a fact without a verdict; `unknown` is a check the file can't answer. */
 export type CheckStatus = 'pass' | 'warn' | 'info' | 'unknown';

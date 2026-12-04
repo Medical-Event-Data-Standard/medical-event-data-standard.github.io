@@ -12,12 +12,12 @@ export const ETL_SUMMARY_STATS_PLUGIN = 'etl-summary-stats';
 
 /**
  * The `stats_schema_version`s of `meds_summary_stats` documents that the page knows how to read: 1, written by
- * versions 0.0.1 to 0.0.3, 2, written by versions 0.0.4 and 0.0.5, and 3 (below). For the fields the page reads, version 2 adds
- * `per_subject.measurements_per_day`, withholds quantiles that would depend on the smallest or largest value (see
- * `Distribution`), and counts only non-blank descriptions in `code_metadata.n_with_description`. Version 3, written
- * from version 0.1.0 on, has the same fields the page reads as version 2, but withholds a quantile unless at least
- * `min_numeric_cell_size` values lie beyond it on each side, and rounds every mean and standard deviation (its new
- * `per_subject.follow_up_days` and `age_years` are not read).
+ * versions 0.0.1 to 0.0.3, 2, written by versions 0.0.4 and 0.0.5, and 3, written from version 0.1.0 on. For the
+ * fields the page reads, version 2 adds `per_subject.measurements_per_day`, withholds quantiles that would depend on
+ * the smallest or largest value (see `Distribution`), and counts only non-blank descriptions in
+ * `code_metadata.n_with_description`. Version 3 adds `per_subject.follow_up_days` and `per_subject.age_years`,
+ * withholds a quantile unless at least `min_numeric_cell_size` values lie beyond it on each side, and rounds every
+ * mean and standard deviation; the page draws no means, so it reads the other fields as in version 2.
  */
 export const SUPPORTED_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3];
 
@@ -35,7 +35,9 @@ export type StatsVariant = 'full' | 'demo';
  * withholds the quantiles below a minimum number of values, in which case only `n` is published. From version 0.0.4
  * (schema version 2) on, it also leaves out each quantile that would depend on the smallest or largest value: the
  * 5th and 95th percentiles of fewer than 21 values, and, if `min_numeric_cell_size` is lowered below its default of
- * 20, the quartiles of fewer than 5 values and the median of fewer than 3.
+ * 20, the quartiles of fewer than 5 values and the median of fewer than 3. From schema version 3 on, a quantile is
+ * reported only if at least `min_numeric_cell_size` values lie beyond it on each side: at the default of 20, the 5th
+ * and 95th percentiles need 401 values, the quartiles 81 and the median 41.
  */
 export type Distribution =
   | {
@@ -109,6 +111,20 @@ export interface EtlStats {
      * before the page read it.
      */
     eventsPerDay?: Distribution | null;
+    /**
+     * Each subject's follow-up (`per_subject.follow_up_days`): the days from the earliest to the latest of their rows
+     * with a time, other than MEDS birth and death. All of a subject's rows at one time give a follow-up of zero;
+     * `n` leaves out only subjects without such rows. Written from schema version 3 on, so null for older files, and
+     * absent (not just null) in stats collected before the page read it.
+     */
+    followUpDays?: Distribution | null;
+    /**
+     * Each subject's age in years (`per_subject.age_years`) at the middle of their follow-up, from their MEDS birth
+     * row. `n` counts only subjects with both. Ages of 90 or more count as 90, so a quantile of 90 means "90 or
+     * older". Written from schema version 3 on, so null for older files, and absent in stats collected before the
+     * page read it.
+     */
+    ageYears?: Distribution | null;
   };
   /** Counts that are zero in a valid MEDS dataset (`counts.quality`, and the non-finite numeric values). */
   checks: {

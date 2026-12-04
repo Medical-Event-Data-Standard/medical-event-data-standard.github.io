@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import {
+  ageFollowUpChart,
   AXIS_SCALES,
   baseLayout,
   canBeLog,
@@ -903,6 +904,166 @@ describe('paceChart', () => {
         reason:
           'Withheld: its stats file leaves out the quartiles or median of the events per day, as ' +
           'meds_summary_stats does from version 0.0.4 on where they would depend on the smallest or largest value.',
+      },
+    ]);
+  });
+});
+
+describe('ageFollowUpChart', () => {
+  const dist = (
+    p5: number | null,
+    p25: number,
+    p50: number,
+    p75: number,
+    p95: number | null
+  ): Distribution => ({
+    suppressed: false,
+    n: 450,
+    mean: null,
+    p5,
+    p25,
+    p50,
+    p75,
+    p95,
+  });
+  const NO_FOLLOW_UP =
+    'Its stats file has no per-subject follow-up (per_subject.follow_up_days), which meds_summary_stats ' +
+    'writes from version 0.1.0 on.';
+  const NO_AGE =
+    'Its stats file has no per-subject age (per_subject.age_years), which meds_summary_stats writes from ' +
+    'version 0.1.0 on.';
+
+  it("draws each subject's follow-up as boxes from the quantiles, ranked by median, on a log axis", () => {
+    const icu = entryWith('ICU', 300, {
+      perSubject: perSubject({ followUpDays: dist(0.5, 1.25, 3, 8, 30) }),
+    });
+    const cohort = entryWith('Cohort', 200, {
+      perSubject: perSubject({ followUpDays: dist(30, 400, 1500, 3000, 6000) }),
+    });
+    // Stats collected before the page read the field don't have it at all.
+    const older = entryWith('Older', 400, {});
+    const model = ageFollowUpChart([icu, older, cohort, unreadable], 'followUpDays');
+    const [box, hover] = (model.figure?.data ?? []).map(attrs);
+    expect(box).toMatchObject({
+      type: 'box',
+      orientation: 'h',
+      y: ['Cohort', 'ICU'],
+      lowerfence: [30, 0.5],
+      q1: [400, 1.25],
+      median: [1500, 3],
+      q3: [3000, 8],
+      upperfence: [6000, 30],
+    });
+    expect(box).not.toHaveProperty('boxmean');
+    expect(hover.hovertemplate).toContain('Subjects with a follow-up: %{customdata[5]}');
+    expect(model.table.columns).toEqual([
+      'Dataset',
+      'Subjects with a follow-up',
+      '5th pct.',
+      '25th pct.',
+      'Median',
+      '75th pct.',
+      '95th pct.',
+    ]);
+    // Days are given to three significant digits: a stay of hours is a fraction of a day.
+    expect(model.table.rows).toEqual([
+      ['Cohort', '450', '30', '400', '1,500', '3,000', '6,000'],
+      ['ICU', '450', '0.5', '1.25', '3', '8', '30'],
+    ]);
+    expect(model.figure?.layout.xaxis).toMatchObject({
+      type: 'log',
+      title: { text: 'Days of follow-up per subject (log scale)' },
+    });
+    expect(model.logAxes).toEqual(['x']);
+    expect(model.skipped).toEqual([
+      { label: 'Older', reason: NO_FOLLOW_UP },
+      { label: 'Future', reason: unreadable.problem },
+    ]);
+    expect(ageFollowUpChart([icu], 'followUpDays', 'linear').figure?.layout.xaxis).toEqual(
+      expect.objectContaining({ title: { text: 'Days of follow-up per subject' }, rangemode: 'tozero' })
+    );
+    // A follow-up of zero can't go on a log axis, so the axis is linear and has no toggle.
+    const sameDay = entryWith('Same day', 100, {
+      perSubject: perSubject({ followUpDays: dist(0, 0, 0.1, 1, 4) }),
+    });
+    expect(ageFollowUpChart([sameDay], 'followUpDays').logAxes).toEqual([]);
+  });
+
+  it('draws ages on a linear axis only, ranked by median, and notes the top-coding at 90', () => {
+    const young = entryWith('Young', 300, {
+      perSubject: perSubject({ ageYears: dist(1.5, 4, 7.25, 12, 16) }),
+    });
+    const old = entryWith('Old', 200, { perSubject: perSubject({ ageYears: dist(40, 58, 67.5, 78, 90) }) });
+    const model = ageFollowUpChart([young, old], 'ageYears');
+    const [box, hover] = (model.figure?.data ?? []).map(attrs);
+    expect(box).toMatchObject({ y: ['Old', 'Young'], median: [67.5, 7.25], upperfence: [90, 16] });
+    expect(hover.hovertemplate).toContain('Subjects with an age: %{customdata[5]}');
+    expect(model.figure?.layout.xaxis).toEqual(
+      expect.objectContaining({
+        title: { text: 'Age in years at the middle of follow-up' },
+        rangemode: 'tozero',
+      })
+    );
+    expect(model.figure?.layout.xaxis).not.toHaveProperty('type', 'log');
+    // Ages are never drawn on a log axis, so there is nothing to toggle.
+    expect(model.logAxes).toEqual([]);
+    expect(ageFollowUpChart([young, old], 'ageYears', 'log').figure?.layout.xaxis).not.toHaveProperty(
+      'type',
+      'log'
+    );
+    expect(model.table.rows).toEqual([
+      ['Old', '450', '40', '58', '67.5', '78', '90'],
+      ['Young', '450', '1.5', '4', '7.25', '12', '16'],
+    ]);
+    // A quantile at 90 may stand for older subjects, since stats files count every age of 90 or more as 90.
+    expect(model.notes).toEqual([
+      'Ages of 90 or more are counted as 90 by meds_summary_stats, so a percentile of 90 means "90 or older": Old.',
+    ]);
+    expect(ageFollowUpChart([young], 'ageYears').notes).toEqual([]);
+  });
+
+  it('notes files without the distribution together, and tells withheld quantiles apart', () => {
+    const model = ageFollowUpChart(
+      [
+        entryWith('Old file', 300, {}),
+        entryWith('Null', 200, { perSubject: perSubject({ ageYears: null }) }),
+        entryWith('Few', 100, { perSubject: perSubject({ ageYears: { ...SUPPRESSED, extremes: true } }) }),
+        entryWith('Suppressed', 50, { perSubject: perSubject({ ageYears: SUPPRESSED }) }),
+      ],
+      'ageYears'
+    );
+    expect(model.figure).toBeNull();
+    expect(model.skipped).toEqual([
+      {
+        label: 'Old file, Null',
+        reason:
+          'Their stats files have no per-subject age (per_subject.age_years), which meds_summary_stats writes ' +
+          'from version 0.1.0 on.',
+      },
+      {
+        label: 'Few',
+        reason:
+          'Withheld: its stats file leaves out the quartiles or median of the ages, as meds_summary_stats does ' +
+          'from version 0.0.4 on where they would depend on the smallest or largest value.',
+      },
+      {
+        label: 'Suppressed',
+        reason: 'Suppressed: too few subjects have an age, so its quantiles are withheld.',
+      },
+    ]);
+    // A single file without it keeps its own note.
+    expect(ageFollowUpChart([entryWith('Old file', 300, {})], 'ageYears').skipped).toEqual([
+      { label: 'Old file', reason: NO_AGE },
+    ]);
+    expect(
+      ageFollowUpChart(
+        [entryWith('Suppressed', 50, { perSubject: perSubject({ followUpDays: SUPPRESSED }) })],
+        'followUpDays'
+      ).skipped
+    ).toEqual([
+      {
+        label: 'Suppressed',
+        reason: 'Suppressed: too few subjects have a follow-up, so its quantiles are withheld.',
       },
     ]);
   });

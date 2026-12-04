@@ -130,6 +130,36 @@ export function statsDocumentV2(overrides: Record<string, unknown> = {}): Record
   };
 }
 
+/**
+ * A schema-version-3 document: the version-2 document plus each subject's follow-up and age at its middle, with a
+ * quantile reported only where at least `min_numeric_cell_size` values lie beyond it (so, at the default of 20, no
+ * 1st or 99th percentile of fewer than 2,001 values). Ages of 90 or more count as 90.
+ */
+export function statsDocumentV3(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  const v2 = statsDocumentV2();
+  return {
+    ...v2,
+    stats_schema_version: 3,
+    meds_summary_stats_version: '0.1.0',
+    per_subject: {
+      ...(v2.per_subject as Record<string, unknown>),
+      follow_up_days: {
+        n: 480,
+        mean: 40,
+        std: 90,
+        quantiles: { p5: 0.5, p25: 2, p50: 6, p75: 30, p95: 400 },
+      },
+      age_years: {
+        n: 450,
+        mean: 60,
+        std: 20,
+        quantiles: { p5: 21.5, p25: 45, p50: 63, p75: 76, p95: 90 },
+      },
+    },
+    ...overrides,
+  };
+}
+
 const quantiles = (scale: number) => ({
   suppressed: false as const,
   n: 100,

@@ -234,6 +234,7 @@ describe('DatasetStatistics', () => {
       'Depth vs. breadth',
       'How much data each subject has',
       'Pace of events',
+      'Age and follow-up',
       'Record coverage',
       'How long the tail of codes is',
       'Mapping to vocabularies',
@@ -286,6 +287,21 @@ describe('DatasetStatistics', () => {
     expect(pace.getByText('Big, Demo')).toBeInTheDocument();
     expect(pace.queryByText(/per event/i)).not.toBeInTheDocument();
     expect(pace.queryByText(/The axis is/)).not.toBeInTheDocument();
+
+    // No file has follow-up or ages yet: no chart and no scale toggle, but the measure can still be switched.
+    const ageFollowUp = within(sectionOf('Age and follow-up'));
+    expect(figuresIn('Age and follow-up')).toHaveLength(0);
+    expect(ageFollowUp.getAllByRole('button').map(button => button.textContent)).toEqual([
+      'Follow-up',
+      'Age',
+    ]);
+    expect(ageFollowUp.getByText('Big, Demo')).toBeInTheDocument();
+    expect(
+      ageFollowUp.getByText(
+        /per_subject\.follow_up_days\), which meds_summary_stats writes from version 0\.1\.0 on/
+      )
+    ).toBeInTheDocument();
+    expect(ageFollowUp.queryByText(/The axis is/)).not.toBeInTheDocument();
 
     expect(figuresIn('Record coverage')[0].data[0].y).toEqual(['Big', 'Demo']);
     // Every dataset has its own curve and legend entry; none is highlighted at first.
@@ -378,9 +394,14 @@ describe('DatasetStatistics', () => {
       p75: 6,
       p95: null,
     };
+    const followUp = { ...rate, n: 450, p5: 0.25, p25: 1, p50: 3, p75: 9, p95: 40 };
+    const ages = { ...rate, n: 450, p5: 30, p25: 52, p50: 66, p75: 80, p95: 90 };
     const demoWithRate = {
       ...demo,
-      stats: { ...demoStats, perSubject: { ...demoStats.perSubject, eventsPerDay: rate } },
+      stats: {
+        ...demoStats,
+        perSubject: { ...demoStats.perSubject, eventsPerDay: rate, followUpDays: followUp, ageYears: ages },
+      },
     };
     mockUsePluginData.mockReturnValue({ ...data, datasets: [big, demoWithRate, future] });
     render(<DatasetStatistics />);
@@ -434,6 +455,40 @@ describe('DatasetStatistics', () => {
     expect(figuresIn('Pace of events')[0].layout.xaxis).toMatchObject({ rangemode: 'tozero' });
     expect(figuresIn('Pace of events')[0].layout.xaxis).not.toHaveProperty('type');
     expect(pace().getByText(/The axis is linear, from zero/)).toBeInTheDocument();
+
+    // Follow-up is drawn as boxes on a log axis with its own toggle; ages on a linear one without.
+    const ageFollowUp = () => within(sectionOf('Age and follow-up'));
+    expect(figuresIn('Age and follow-up')[0].data[0]).toMatchObject({
+      type: 'box',
+      y: ['Demo'],
+      median: [3],
+      lowerfence: [0.25],
+      upperfence: [40],
+    });
+    expect(figuresIn('Age and follow-up')[0].layout.xaxis).toMatchObject({ type: 'log' });
+    expect(ageFollowUp().getByRole('img')).toHaveAccessibleName(
+      'Days of follow-up per subject, box chart per dataset'
+    );
+    expect(ageFollowUp().getByText(/leaves out birth and death records/)).toBeInTheDocument();
+    expect(ageFollowUp().getByText(/The axis is logarithmic/)).toBeInTheDocument();
+    expect(ageFollowUp().getByRole('group', { name: 'Horizontal axis' })).toBeInTheDocument();
+    expect(ageFollowUp().getByText('Big')).toBeInTheDocument();
+    choose('Age and follow-up', 'Horizontal axis', 'Linear');
+    choose('Age and follow-up', 'Measure', 'Age');
+    expect(figuresIn('Age and follow-up')[0].data[0]).toMatchObject({ median: [66], upperfence: [90] });
+    expect(figuresIn('Age and follow-up')[0].layout.xaxis).toMatchObject({
+      title: { text: 'Age in years at the middle of follow-up' },
+      rangemode: 'tozero',
+    });
+    expect(ageFollowUp().queryByRole('group', { name: 'Horizontal axis' })).not.toBeInTheDocument();
+    expect(ageFollowUp().getByRole('img')).toHaveAccessibleName(
+      'Age in years at the middle of follow-up, box chart per dataset'
+    );
+    expect(ageFollowUp().getByText(/counted as 90 by meds_summary_stats.*: Demo\./)).toBeInTheDocument();
+    expect(ageFollowUp().getByText(/The axis is linear, from zero/)).toBeInTheDocument();
+    // Back to follow-up, the scale chosen for it is kept.
+    choose('Age and follow-up', 'Measure', 'Follow-up');
+    expect(figuresIn('Age and follow-up')[0].layout.xaxis).toMatchObject({ rangemode: 'tozero' });
 
     // Each chart keeps its own scales.
     choose('Dataset size', 'Horizontal axis', 'Linear');

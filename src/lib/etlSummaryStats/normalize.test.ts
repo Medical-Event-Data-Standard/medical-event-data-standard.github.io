@@ -7,7 +7,7 @@ import {
   normalizeStatsDocument,
   versionList,
 } from './normalize';
-import { statsDocument, statsDocumentV2 } from './testFixtures';
+import { statsDocument, statsDocumentV2, statsDocumentV3 } from './testFixtures';
 
 describe('normalizeDistribution', () => {
   it('keeps the quantiles the page draws', () => {
@@ -182,7 +182,14 @@ describe('normalizeStats', () => {
     const { perSubject } = normalizeStats(statsDocument());
     // The fixture's per-subject rows are scaled by 10, its distinct timestamps by 5.
     expect(perSubject.events).toMatchObject({ suppressed: false, p50: 30 });
-    expect(Object.keys(perSubject).sort()).toEqual(['events', 'eventsPerDay', 'spanDays', 'uniqueCodes']);
+    expect(Object.keys(perSubject).sort()).toEqual([
+      'ageYears',
+      'events',
+      'eventsPerDay',
+      'followUpDays',
+      'spanDays',
+      'uniqueCodes',
+    ]);
     expect(normalizeStats({ counts: { n_events: 9000 } }).counts.events).toBeNull();
     expect(
       normalizeStats({ per_subject: { n_events: { n: 5, suppressed: true } } }).perSubject.events
@@ -202,6 +209,34 @@ describe('normalizeStats', () => {
       }).eventsPerDay
     ).toEqual({ suppressed: false, n: 400, mean: 2.5, p5: 0.1, p25: 0.5, p50: 1.2, p75: 3, p95: 9 });
     expect(perSubject({ n: 12, suppressed: true }).eventsPerDay).toEqual({ suppressed: true, n: 12 });
+  });
+
+  it("reads each subject's follow-up and age where the file has them, quantiles or withheld", () => {
+    const older = normalizeStats(statsDocumentV2()).perSubject;
+    expect(older.followUpDays).toBeNull();
+    expect(older.ageYears).toBeNull();
+    const perSubject = (block: Record<string, unknown>) =>
+      normalizeStats(statsDocument({ per_subject: block })).perSubject;
+    expect(
+      perSubject({
+        follow_up_days: { n: 480, mean: 40, std: 90, quantiles: { p25: 2, p50: 6, p75: 30 } },
+      }).followUpDays
+    ).toEqual({ suppressed: false, n: 480, mean: 40, p5: null, p25: 2, p50: 6, p75: 30, p95: null });
+    // A follow-up of zero (all of a subject's rows at one time) is a real observation, not a missing one.
+    expect(
+      perSubject({ follow_up_days: { n: 400, quantiles: { p5: 0, p25: 0, p50: 0.5, p75: 3, p95: 20 } } })
+        .followUpDays
+    ).toMatchObject({ suppressed: false, p5: 0, p25: 0 });
+    expect(
+      perSubject({ age_years: { n: 450, mean: 60, quantiles: { p25: 45, p50: 63, p75: 76, p95: 90 } } })
+        .ageYears
+    ).toEqual({ suppressed: false, n: 450, mean: 60, p5: null, p25: 45, p50: 63, p75: 76, p95: 90 });
+    // Too few subjects with an age: version 3 leaves out the quartiles, so the box is withheld.
+    expect(perSubject({ age_years: { n: 30, mean: 60, std: 10, quantiles: {} } }).ageYears).toEqual({
+      suppressed: true,
+      n: 30,
+      extremes: true,
+    });
   });
 
   it('drops calendar years, splits, digests, layout, config and dataset_digest', () => {
@@ -243,6 +278,8 @@ describe('normalizeStats', () => {
       uniqueCodes: null,
       spanDays: null,
       eventsPerDay: null,
+      followUpDays: null,
+      ageYears: null,
     });
     // A dataset without codes.parquet says so; its counts are unknown.
     expect(stats.codeMetadata).toEqual({
@@ -339,21 +376,39 @@ describe('normalizeStatsDocument', () => {
     expect(v2PerSubject.events).toEqual(v1PerSubject.events);
   });
 
-  it('reads a schema-version-3 document as version 2, ignoring its new per-subject blocks', () => {
-    const v2Doc = statsDocumentV2();
-    const v3Doc = {
-      ...v2Doc,
-      stats_schema_version: 3,
-      meds_summary_stats_version: '0.1.0',
-      per_subject: {
-        ...(v2Doc.per_subject as Record<string, unknown>),
-        follow_up_days: { n: 480, mean: 900, std: 700, quantiles: { p50: 800 } },
-        age_years: { n: 480, mean: 60, std: 20, quantiles: { p50: 62 } },
-      },
-    };
-    const doc = normalizeStatsDocument(v3Doc);
+  it("normalises a schema-version-3 document, with each subject's follow-up and age", () => {
+    const doc = normalizeStatsDocument(statsDocumentV3());
     expect(doc).toMatchObject({ schemaVersion: 3, toolVersion: '0.1.0', problem: null });
-    expect(doc.stats).toEqual(normalizeStatsDocument(v2Doc).stats);
+    expect(doc.stats?.perSubject.followUpDays).toEqual({
+      suppressed: false,
+      n: 480,
+      mean: 40,
+      p5: 0.5,
+      p25: 2,
+      p50: 6,
+      p75: 30,
+      p95: 400,
+    });
+    expect(doc.stats?.perSubject.ageYears).toEqual({
+      suppressed: false,
+      n: 450,
+      mean: 60,
+      p5: 21.5,
+      p25: 45,
+      p50: 63,
+      p75: 76,
+      p95: 90,
+    });
+    // Everything else reads as in version 2.
+    const v2 = normalizeStats(statsDocumentV2());
+    expect(doc.stats).toEqual({
+      ...v2,
+      perSubject: {
+        ...v2.perSubject,
+        followUpDays: doc.stats?.perSubject.followUpDays,
+        ageYears: doc.stats?.perSubject.ageYears,
+      },
+    });
   });
 
   it('keeps a document with an unknown schema version, without stats, and says why', () => {
