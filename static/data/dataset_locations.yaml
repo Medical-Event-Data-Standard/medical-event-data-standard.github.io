@@ -30,9 +30,15 @@ locations:
         source: https://physionet.org/content/mimiciv/3.1/
       - label: MIMIC-IV demo
         source: https://physionet.org/content/mimic-iv-demo/2.2/
+      - label: MIMIC-III-CareVue
+        source: https://physionet.org/content/mimic3-carevue/1.4/
+      - label: MIMIC-III demo
+        source: https://physionet.org/content/mimiciii-demo/1.4/
     note: >-
       "...patients admitted to the emergency department or an intensive care unit at the Beth Israel Deaconess
       Medical Center in Boston, MA." The demo is a subset of MIMIC-IV (https://physionet.org/content/mimic-iv-demo/2.2/).
+      MIMIC-III: "...patients who stayed in critical care units of the Beth Israel Deaconess Medical Center between
+      2001 and 2012" (https://physionet.org/content/mimiciii/1.4/); the CareVue subset and the demo are subsets of it.
 
   - institution: Amsterdam University Medical Center
     openalex: I4210151833

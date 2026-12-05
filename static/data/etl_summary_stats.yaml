@@ -33,6 +33,16 @@ repos:
       tests/regression/demo_summary_stats.json:
         label: MIMIC-IV demo
         variant: demo
+  # The CareVue subset is the release MEDS-DEV registers (as MIMIC-III-CareVue); full MIMIC-III repeats MIMIC-IV's
+  # 2008–2012 admissions.
+  - github_repo: rvandewater/MIMIC_III_MEDS
+    files:
+      tests/regression/carevue_summary_stats.json:
+        label: MIMIC-III-CareVue
+        variant: full
+      tests/regression/demo_summary_stats.json:
+        label: MIMIC-III demo
+        variant: demo
 
 # EHRSHOT's ecosystem entry (som-shahlab/ehrshot-benchmark) publishes no stats file; its stats are under local_files.
 exclude:

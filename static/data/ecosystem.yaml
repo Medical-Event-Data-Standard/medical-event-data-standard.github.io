@@ -226,6 +226,15 @@ dataset_etls:
       - name: 'MIMIC-IV Demo'
         description: 'The MIMIC-IV Clinical Database Demo, with 100 critical care patients, already converted into MEDS and openly downloadable.'
         data_repository_url: 'https://physionet.org/content/mimic-iv-demo-meds/0.0.1/'
+      - name: 'MIMIC-III'
+        description: 'Converts MIMIC-III, ICU data from Beth Israel Deaconess Medical Center (2001–2012), into MEDS, including its CareVue subset, which has no MIMIC-IV patients.'
+        demo_available: true
+        pypi_name: 'MIMIC-III-MEDS'
+        github_repo: 'rvandewater/MIMIC_III_MEDS'
+        data_repository_url: 'https://physionet.org/content/mimiciii/1.4/'
+        meds_dev:
+          entity_type: 'dataset'
+          name: 'MIMIC-III-CareVue'
       - name: 'AUMCdb'
         description: 'Converts AmsterdamUMCdb, a de-identified ICU database from Amsterdam University Medical Centers, into MEDS.'
         demo_available: false
