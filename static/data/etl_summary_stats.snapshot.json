@@ -312,6 +312,348 @@
       "problem": null
     },
     {
+      "id": "rvandewater/mimic_iii_meds/tests/regression/carevue_summary_stats.json",
+      "host": "etl",
+      "githubRepo": "rvandewater/MIMIC_III_MEDS",
+      "path": "tests/regression/carevue_summary_stats.json",
+      "label": "MIMIC-III-CareVue",
+      "variant": "full",
+      "extractedAt": "2026-12-05T22:49:56.740490",
+      "schemaVersion": 3,
+      "toolVersion": "0.1.0",
+      "dataset": {
+        "name": "MIMIC-III-CareVue",
+        "version": "1.4:0.0.1",
+        "etlName": "MEDS_transforms",
+        "etlVersion": "0.7.4",
+        "medsVersion": "0.4.1"
+      },
+      "minCellSize": 20,
+      "stats": {
+        "counts": {
+          "subjects": 23692,
+          "events": 201373080,
+          "uniqueCodes": 29906,
+          "subjectsWithBirth": 23692,
+          "subjectsWithDeath": 8934,
+          "subjectsWithStatic": 23692,
+          "numericValues": 102298187
+        },
+        "checks": {
+          "emptyCodes": 0,
+          "nullCodes": 0,
+          "nullSubjectIds": 0,
+          "nanValues": 7,
+          "infiniteValues": 0
+        },
+        "perSubject": {
+          "events": {
+            "suppressed": false,
+            "n": 23692,
+            "mean": 8500,
+            "p5": 87,
+            "p25": 1115.75,
+            "p50": 3185,
+            "p75": 8238.5,
+            "p95": 36763
+          },
+          "uniqueCodes": {
+            "suppressed": false,
+            "n": 23692,
+            "mean": 377.52,
+            "p5": 83,
+            "p25": 223,
+            "p50": 355,
+            "p75": 517,
+            "p95": 746
+          },
+          "spanDays": {
+            "suppressed": false,
+            "n": 23692,
+            "mean": 18501,
+            "p5": 2.56181,
+            "p25": 11,
+            "p50": 19335.9,
+            "p75": 27161.1,
+            "p95": 32349
+          },
+          "eventsPerDay": {
+            "suppressed": false,
+            "n": 23692,
+            "mean": 444.4,
+            "p5": 20.5165,
+            "p25": 90.2926,
+            "p50": 335.016,
+            "p75": 632.777,
+            "p95": 1357.94
+          },
+          "followUpDays": {
+            "suppressed": false,
+            "n": 23692,
+            "mean": 56.8,
+            "p5": 1.86041,
+            "p25": 4.04223,
+            "p50": 8.91528,
+            "p75": 23.3079,
+            "p95": 185.819
+          },
+          "ageYears": {
+            "suppressed": false,
+            "n": 23692,
+            "mean": 42.78,
+            "p5": 0.00392548,
+            "p25": 0.0159419,
+            "p50": 52.3876,
+            "p75": 73.2061,
+            "p95": 87.0207
+          }
+        },
+        "codeMetadata": {
+          "present": true,
+          "codes": 38739,
+          "withDescription": 38739,
+          "dataCodesMissing": 0,
+          "metadataCodesUnused": 8833
+        },
+        "concentration": {
+          "top10": 0.115579,
+          "top100": 0.484563,
+          "top1000": 0.966696,
+          "codesFor50": 108,
+          "codesFor90": 537,
+          "codesFor99": 1832
+        },
+        "ontology": {
+          "eventsMapped": 0.0644947,
+          "codesWithParents": 0.595499,
+          "vocabularies": [
+            {
+              "name": "APR-DRG",
+              "events": 10688,
+              "recognized": false
+            },
+            {
+              "name": "CMS-DRG",
+              "events": 25386,
+              "recognized": false
+            },
+            {
+              "name": "CPT4",
+              "events": 62876,
+              "recognized": true
+            },
+            {
+              "name": "Gender",
+              "events": 23692,
+              "recognized": true
+            },
+            {
+              "name": "ICD9CM",
+              "events": 225319,
+              "recognized": true
+            },
+            {
+              "name": "ICD9Proc",
+              "events": 109218,
+              "recognized": true
+            },
+            {
+              "name": "LOINC",
+              "events": 10293404,
+              "recognized": true
+            },
+            {
+              "name": "MS-DRG",
+              "events": 1466,
+              "recognized": false
+            },
+            {
+              "name": "NDC",
+              "events": 2235455,
+              "recognized": true
+            }
+          ],
+          "suppressed": null,
+          "mappedEvents": 12987504,
+          "noVocabularyEvents": 0,
+          "codesInMultipleVocabularies": 0
+        }
+      },
+      "problem": null,
+      "caveat": null
+    },
+    {
+      "id": "rvandewater/mimic_iii_meds/tests/regression/demo_summary_stats.json",
+      "host": "etl",
+      "githubRepo": "rvandewater/MIMIC_III_MEDS",
+      "path": "tests/regression/demo_summary_stats.json",
+      "label": "MIMIC-III demo",
+      "variant": "demo",
+      "extractedAt": "2026-12-05T20:00:56.789550",
+      "schemaVersion": 3,
+      "toolVersion": "0.1.0",
+      "dataset": {
+        "name": "MIMIC-III-Demo",
+        "version": "1.4:0.0.1",
+        "etlName": "MEDS_transforms",
+        "etlVersion": "0.7.4",
+        "medsVersion": "0.4.1"
+      },
+      "minCellSize": 20,
+      "stats": {
+        "counts": {
+          "subjects": 100,
+          "events": 936059,
+          "uniqueCodes": 5679,
+          "subjectsWithBirth": 100,
+          "subjectsWithDeath": 100,
+          "subjectsWithStatic": 100,
+          "numericValues": 471168
+        },
+        "checks": {
+          "emptyCodes": 0,
+          "nullCodes": 0,
+          "nullSubjectIds": 0,
+          "nanValues": 0,
+          "infiniteValues": 0
+        },
+        "perSubject": {
+          "events": {
+            "suppressed": false,
+            "n": 100,
+            "mean": 9000,
+            "p5": null,
+            "p25": 1870.5,
+            "p50": 3347,
+            "p75": 11191.2,
+            "p95": null
+          },
+          "uniqueCodes": {
+            "suppressed": false,
+            "n": 100,
+            "mean": 520,
+            "p5": null,
+            "p25": 379.75,
+            "p50": 452.5,
+            "p75": 612.75,
+            "p95": null
+          },
+          "spanDays": {
+            "suppressed": false,
+            "n": 100,
+            "mean": 33000,
+            "p5": null,
+            "p25": 24286,
+            "p50": 28634.3,
+            "p75": 31308.5,
+            "p95": null
+          },
+          "eventsPerDay": {
+            "suppressed": false,
+            "n": 100,
+            "mean": 460,
+            "p5": null,
+            "p25": 50.8438,
+            "p50": 313.235,
+            "p75": 691.595,
+            "p95": null
+          },
+          "followUpDays": {
+            "suppressed": false,
+            "n": 100,
+            "mean": 80,
+            "p5": null,
+            "p25": 5.15609,
+            "p50": 22.8112,
+            "p75": 65.5059,
+            "p95": null
+          },
+          "ageYears": {
+            "suppressed": false,
+            "n": 100,
+            "mean": 72,
+            "p5": null,
+            "p25": 65.0653,
+            "p50": 77.0783,
+            "p75": 85.1878,
+            "p95": null
+          }
+        },
+        "codeMetadata": {
+          "present": true,
+          "codes": 7622,
+          "withDescription": 7622,
+          "dataCodesMissing": 0,
+          "metadataCodesUnused": 1943
+        },
+        "concentration": {
+          "top10": 0.0798112,
+          "top100": 0.373278,
+          "top1000": 0.931186,
+          "codesFor50": 173,
+          "codesFor90": 820,
+          "codesFor99": 2332
+        },
+        "ontology": {
+          "eventsMapped": 0.0981017,
+          "codesWithParents": 0.533192,
+          "vocabularies": [
+            {
+              "name": "APR-DRG",
+              "events": 104,
+              "recognized": false
+            },
+            {
+              "name": "CMS-DRG",
+              "events": 57,
+              "recognized": false
+            },
+            {
+              "name": "CPT4",
+              "events": 573,
+              "recognized": true
+            },
+            {
+              "name": "Gender",
+              "events": 100,
+              "recognized": true
+            },
+            {
+              "name": "ICD9CM",
+              "events": 1761,
+              "recognized": true
+            },
+            {
+              "name": "ICD9Proc",
+              "events": 486,
+              "recognized": true
+            },
+            {
+              "name": "LOINC",
+              "events": 72984,
+              "recognized": true
+            },
+            {
+              "name": "MS-DRG",
+              "events": 72,
+              "recognized": false
+            },
+            {
+              "name": "NDC",
+              "events": 15692,
+              "recognized": true
+            }
+          ],
+          "suppressed": null,
+          "mappedEvents": 91829,
+          "noVocabularyEvents": 0,
+          "codesInMultipleVocabularies": 0
+        }
+      },
+      "problem": null,
+      "caveat": null
+    },
+    {
       "id": "prockenschaub/aumcdb_meds/tests/regression/full_summary_stats.json",
       "host": "etl",
       "githubRepo": "prockenschaub/AUMCdb_MEDS",
