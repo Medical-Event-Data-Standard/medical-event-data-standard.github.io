@@ -489,12 +489,12 @@
       "path": "tests/regression/demo_summary_stats.json",
       "label": "MIMIC-III demo",
       "variant": "demo",
-      "extractedAt": "2026-12-05T20:00:56.789550",
+      "extractedAt": "2026-12-06T17:23:51.983521",
       "schemaVersion": 3,
       "toolVersion": "0.1.0",
       "dataset": {
-        "name": "MIMIC-III-Demo",
-        "version": "1.4:0.0.1",
+        "name": "MIMIC-III",
+        "version": "1.4:0.0.2",
         "etlName": "MEDS_transforms",
         "etlVersion": "0.7.4",
         "medsVersion": "0.4.1"
