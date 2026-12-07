@@ -2427,6 +2427,142 @@
         "name": "INSPECT",
         "version": "1.2"
       }
+    },
+    {
+      "id": "howierosier/mover_meds/tests/regression/full_summary_stats.json",
+      "host": "etl",
+      "githubRepo": "HowieRosier/MOVER_MEDS",
+      "path": "tests/regression/full_summary_stats.json",
+      "label": "MOVER",
+      "variant": "full",
+      "extractedAt": "2026-12-07T18:26:06.698968",
+      "schemaVersion": 3,
+      "toolVersion": "0.1.0",
+      "dataset": {
+        "name": "MOVER",
+        "version": "EPIC_EMR-2024-01-20:0.1.0",
+        "etlName": "MEDS_transforms",
+        "etlVersion": "0.7.3",
+        "medsVersion": "0.4.1"
+      },
+      "minCellSize": 20,
+      "stats": {
+        "counts": {
+          "subjects": 39683,
+          "events": 283425646,
+          "uniqueCodes": 62955,
+          "subjectsWithBirth": 39683,
+          "subjectsWithDeath": 430,
+          "subjectsWithStatic": 39683,
+          "numericValues": 265289368
+        },
+        "checks": {
+          "emptyCodes": 0,
+          "nullCodes": 0,
+          "nullSubjectIds": 0,
+          "nanValues": 0,
+          "infiniteValues": 0
+        },
+        "perSubject": {
+          "events": {
+            "suppressed": false,
+            "n": 39683,
+            "mean": 7142,
+            "p5": 222,
+            "p25": 2419.5,
+            "p50": 4774,
+            "p75": 8698,
+            "p95": 21679.6
+          },
+          "uniqueCodes": {
+            "suppressed": false,
+            "n": 39683,
+            "mean": 356.03,
+            "p5": 105,
+            "p25": 202,
+            "p50": 302,
+            "p75": 443,
+            "p95": 800
+          },
+          "spanDays": {
+            "suppressed": false,
+            "n": 39683,
+            "mean": 20234,
+            "p5": 8984.28,
+            "p25": 15157.7,
+            "p50": 21003.5,
+            "p75": 25311.4,
+            "p95": 30153.6
+          },
+          "eventsPerDay": {
+            "suppressed": false,
+            "n": 39683,
+            "mean": 330.9,
+            "p5": 7.44777,
+            "p25": 44.8583,
+            "p50": 133.368,
+            "p75": 395.68,
+            "p95": 1309.73
+          },
+          "followUpDays": {
+            "suppressed": false,
+            "n": 39683,
+            "mean": 111.91,
+            "p5": 1.99999,
+            "p25": 9.99999,
+            "p50": 31,
+            "p75": 77.509,
+            "p95": 614
+          },
+          "ageYears": {
+            "suppressed": false,
+            "n": 39683,
+            "mean": 55.238,
+            "p5": 24.5251,
+            "p25": 40.7895,
+            "p50": 57.4255,
+            "p75": 68.6514,
+            "p95": 82.5049
+          }
+        },
+        "codeMetadata": {
+          "present": true,
+          "codes": 93742,
+          "withDescription": 93741,
+          "dataCodesMissing": 0,
+          "metadataCodesUnused": 30787
+        },
+        "concentration": {
+          "top10": 0.358944,
+          "top100": 0.895204,
+          "top1000": 0.977216,
+          "codesFor50": 15,
+          "codesFor90": 110,
+          "codesFor99": 2370
+        },
+        "ontology": {
+          "eventsMapped": 0.0370555,
+          "codesWithParents": 0.0817092,
+          "vocabularies": [
+            {
+              "name": "ICD9CM",
+              "events": 80885,
+              "recognized": true
+            },
+            {
+              "name": "LOINC",
+              "events": 10421598,
+              "recognized": true
+            }
+          ],
+          "suppressed": null,
+          "mappedEvents": 10502483,
+          "noVocabularyEvents": 0,
+          "codesInMultipleVocabularies": 0
+        }
+      },
+      "problem": null,
+      "caveat": null
     }
   ],
   "reposWithoutStats": [

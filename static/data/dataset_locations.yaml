@@ -98,6 +98,19 @@ locations:
       a synthetic dataset generated from the real-world ICU patient records of Seoul National University Hospital
       (SNUH)".
 
+  - institution: University of California, Irvine Medical Center
+    openalex: I4210096636
+    city: Orange
+    country: US
+    latitude: 33.78752136230469
+    longitude: -117.88925170898438
+    datasets:
+      - label: MOVER
+        source: https://mover.ics.uci.edu/
+    note: >-
+      "MOVER is a repository containing data associated with hospital visits for patients undergoing surgery at the
+      University of California, Irvine (UCI) Medical Center in Orange County, California."
+
   - institution: Bern University Hospital
     openalex: I2801112126
     city: Bern
