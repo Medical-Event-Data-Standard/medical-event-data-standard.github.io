@@ -268,6 +268,15 @@ dataset_etls:
         meds_dev:
           entity_type: 'dataset'
           name: 'INSPIRE'
+      - name: 'MOVER'
+        description: "Converts MOVER's EPIC EMR, the records and flowsheet vitals of surgical patients at the University of California, Irvine Medical Center, into MEDS."
+        demo_available: false
+        pypi_name: 'MOVER-MEDS'
+        github_repo: 'HowieRosier/MOVER_MEDS'
+        data_repository_url: 'https://mover.ics.uci.edu/'
+        meds_dev:
+          entity_type: 'dataset'
+          name: 'MOVER'
       - name: 'eICU'
         description: 'Converts the eICU Collaborative Research Database, a multi-center database of ICU admissions across the United States, into MEDS.'
         demo_available: true
