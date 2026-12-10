@@ -3,6 +3,7 @@ const BASE_URL = 'https://raw.githubusercontent.com/Medical-Event-Data-Standard/
 import { MedsEntityType, RawBenchmarkResults, MedsEntityFlatTree, BenchmarkEntryWithId } from './types';
 
 import { readOrFetchToCache } from '@site/src/lib/loadAndCache';
+import { deduplicateResults } from './dedup';
 
 export async function loadEntities<T>(target: MedsEntityType): Promise<MedsEntityFlatTree<T> | null> {
   const url = `${BASE_URL}/entities/${target}s.json`;
@@ -23,25 +24,6 @@ function parseIfStringAndFixNaNs(input: unknown): object | null {
   } else {
     return null;
   }
-}
-
-/**
- * Deduplicate benchmark entries by (dataset, task, model), keeping the entry
- * with the most recent timestamp for each combination.
- */
-function deduplicateResults(entries: BenchmarkEntryWithId[]): BenchmarkEntryWithId[] {
-  const best = new Map<string, BenchmarkEntryWithId>();
-
-  for (const entry of entries) {
-    const key = `${entry.dataset}|${entry.task}|${entry.model}`;
-    const existing = best.get(key);
-
-    if (!existing || entry.timestamp > existing.timestamp) {
-      best.set(key, entry);
-    }
-  }
-
-  return Array.from(best.values());
 }
 
 export async function loadMedsDevResults(): Promise<BenchmarkEntryWithId[]> {
