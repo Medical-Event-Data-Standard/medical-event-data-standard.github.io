@@ -23,7 +23,19 @@ import BrowserOnly from '@docusaurus/BrowserOnly';
 import { Data, Layout } from 'plotly.js';
 
 import { loadMedsDevResults } from '@site/src/lib/MEDS-DEV/load';
-import { BenchmarkRow, benchmarkRows, rowKeyOf, spansDatasets } from '@site/src/lib/MEDS-DEV/benchmark';
+import {
+  BenchmarkRow,
+  CHANCE_SCORE,
+  ComparableScore,
+  NO_METRICS_DESCRIPTION,
+  NO_METRICS_LABEL,
+  benchmarkRows,
+  comparableScore,
+  noMetricsReason,
+  rankRow,
+  rowKeyOf,
+  spansDatasets,
+} from '@site/src/lib/MEDS-DEV/benchmark';
 import { BenchmarkEntryWithId, Metrics, Result } from '@site/src/lib/MEDS-DEV/types';
 import PlotlyWrapper from '@site/src/components/MEDS-DEV/plots/PlotlyWrapper';
 
@@ -108,6 +120,12 @@ function getMetricValue(
   if (!metrics) return null;
   const val = (metrics as Metrics)[metricKey];
   return val ?? null;
+}
+
+/** The label of a result without metrics ("n/a", "failed"), or null when it has metrics or no status. */
+function noMetricsLabel(entry: BenchmarkEntryWithId | undefined): string | null {
+  const reason = entry ? noMetricsReason(entry) : null;
+  return reason ? NO_METRICS_LABEL[reason] : null;
 }
 
 /** Get cell background color for a value given the range [0, 1], relative to the best in the row */
@@ -209,16 +227,16 @@ function LeaderboardView({ results, metricSet, metricKey }: LeaderboardViewProps
   const withDataset = spansDatasets(rows);
   const families = useMemo(() => [...new Set(rows.map(r => taskFamily(r.task)))], [rows]);
 
-  // Build lookup: (dataset, task) row → model → value
+  // Build lookup: (dataset, task) row → model → entry
   const lookup = useMemo(() => {
-    const m = new Map<string, Map<string, number | null>>();
+    const m = new Map<string, Map<string, BenchmarkEntryWithId>>();
     for (const r of results) {
       const key = rowKeyOf(r);
       if (!m.has(key)) m.set(key, new Map());
-      m.get(key)!.set(r.model, getMetricValue(r, metricSet, metricKey));
+      m.get(key)!.set(r.model, r);
     }
     return m;
-  }, [results, metricSet, metricKey]);
+  }, [results]);
 
   if (rows.length === 0) {
     return <Typography color="textSecondary">No results match current filters.</Typography>;
@@ -269,7 +287,8 @@ function LeaderboardView({ results, metricSet, metricKey }: LeaderboardViewProps
                 </TableRow>
                 {familyRows.map(row => {
                   const taskRow = lookup.get(row.key);
-                  const values = models.map(m => taskRow?.get(m) ?? null);
+                  const entries = models.map(m => taskRow?.get(m));
+                  const values = entries.map(e => (e ? getMetricValue(e, metricSet, metricKey) : null));
                   const validValues = values.filter((v): v is number => v !== null);
                   const best = validValues.length > 0 ? Math.max(...validValues) : null;
 
@@ -283,6 +302,21 @@ function LeaderboardView({ results, metricSet, metricKey }: LeaderboardViewProps
                       {models.map((m, i) => {
                         const val = values[i];
                         const isBest = val !== null && best !== null && val === best;
+                        const entry = entries[i];
+                        const reason = val === null && entry ? noMetricsReason(entry) : null;
+                        if (reason) {
+                          return (
+                            <TableCell
+                              key={m}
+                              align="center"
+                              sx={{ color: 'text.disabled', fontSize: '0.78rem', fontStyle: 'italic' }}
+                            >
+                              <Tooltip title={NO_METRICS_DESCRIPTION[reason]} arrow>
+                                <span>{NO_METRICS_LABEL[reason]}</span>
+                              </Tooltip>
+                            </TableCell>
+                          );
+                        }
                         return (
                           <TableCell
                             key={m}
@@ -324,18 +358,23 @@ function HeatmapView({ results, metricSet, metricKey }: HeatmapViewProps) {
   const rows = useMemo(() => benchmarkRows(results), [results]);
   const withDataset = spansDatasets(rows);
 
-  const z = useMemo(() => {
+  // z: the metric (NaN for a gap); text: what each cell says, including why a result has no metrics
+  const { z, text } = useMemo(() => {
     const zArr: (number | typeof NaN)[][] = [];
+    const textArr: string[][] = [];
     for (const row of rows) {
       const zRow: (number | typeof NaN)[] = [];
+      const textRow: string[] = [];
       for (const model of models) {
         const entry = results.find(r => rowKeyOf(r) === row.key && r.model === model);
         const val = entry ? getMetricValue(entry, metricSet, metricKey) : null;
         zRow.push(val ?? NaN);
+        textRow.push(val !== null ? val.toFixed(3) : (noMetricsLabel(entry) ?? ''));
       }
       zArr.push(zRow);
+      textArr.push(textRow);
     }
-    return zArr;
+    return { z: zArr, text: textArr };
   }, [results, models, rows, metricSet, metricKey]);
 
   if (rows.length === 0) {
@@ -349,7 +388,10 @@ function HeatmapView({ results, metricSet, metricKey }: HeatmapViewProps) {
       z,
       x: models,
       y: rows.map(r => rowLabel(r, withDataset)),
-      texttemplate: '%{z:.3f}',
+      // a heatmap takes one text per cell; plotly.js's types only allow a flat array
+      text: text as unknown as string[],
+      texttemplate: '%{text}',
+      hovertemplate: '%{y}<br>%{x}: %{text}<extra></extra>',
       type: 'heatmap',
       colorscale: [
         [0, '#fee2e2'],
@@ -358,7 +400,7 @@ function HeatmapView({ results, metricSet, metricKey }: HeatmapViewProps) {
       ],
       zmin: 0,
       zmax: 1,
-      hoverongaps: false,
+      hoverongaps: true,
       colorbar: { title: { text: metricLabel } },
     } as Data,
   ];
@@ -397,33 +439,40 @@ function RankingsView({ results, metricSet, metricKey }: RankingsViewProps) {
   const rows = useMemo(() => benchmarkRows(results), [results]);
   const unit = spansDatasets(rows) ? 'task × dataset pairs' : 'tasks';
 
-  const { winCounts, avgRanks, contests } = useMemo(() => {
+  // A run without metrics (unsupported or failed) counts at chance level where the metric has one (AUROC 0.5),
+  // rather than leaving the row out: skipping a task must not help a model's rank.
+  const { winCounts, avgRanks, chanceCounts, contests } = useMemo(() => {
     const wins: Record<string, number> = {};
     const rankSums: Record<string, number> = {};
     const rankCounts: Record<string, number> = {};
+    const atChance: Record<string, number> = {};
 
     for (const m of models) {
       wins[m] = 0;
       rankSums[m] = 0;
       rankCounts[m] = 0;
+      atChance[m] = 0;
     }
 
     let n = 0;
     for (const row of rows) {
       const taskResults = results.filter(r => rowKeyOf(r) === row.key);
       const scored = taskResults
-        .map(r => ({ model: r.model, score: getMetricValue(r, metricSet, metricKey) }))
-        .filter(s => s.score !== null)
-        .sort((a, b) => (b.score as number) - (a.score as number));
-      if (scored.length < 2) continue;
+        .map(r => ({
+          model: r.model,
+          score: comparableScore(getMetricValue(r, metricSet, metricKey), r, metricKey),
+        }))
+        .filter((s): s is { model: string; score: ComparableScore } => s.score !== null);
+      const ranked = rankRow(scored);
+      if (!ranked) continue;
       n += 1;
 
-      scored.forEach((s, idx) => {
-        const rank = idx + 1;
-        rankSums[s.model] = (rankSums[s.model] || 0) + rank;
+      for (const s of scored) {
+        rankSums[s.model] = (rankSums[s.model] || 0) + ranked.ranks[s.model];
         rankCounts[s.model] = (rankCounts[s.model] || 0) + 1;
-        if (rank === 1) wins[s.model] = (wins[s.model] || 0) + 1;
-      });
+        if (s.score.imputed) atChance[s.model] = (atChance[s.model] || 0) + 1;
+      }
+      for (const w of ranked.winners) wins[w] = (wins[w] || 0) + 1;
     }
 
     const avg: Record<string, number> = {};
@@ -431,7 +480,7 @@ function RankingsView({ results, metricSet, metricKey }: RankingsViewProps) {
       avg[m] = rankCounts[m] > 0 ? rankSums[m] / rankCounts[m] : models.length;
     }
 
-    return { winCounts: wins, avgRanks: avg, contests: n };
+    return { winCounts: wins, avgRanks: avg, chanceCounts: atChance, contests: n };
   }, [results, models, rows, metricSet, metricKey]);
 
   if (rows.length === 0 || models.length === 0) {
@@ -448,6 +497,7 @@ function RankingsView({ results, metricSet, metricKey }: RankingsViewProps) {
 
   const metricLabel = METRIC_OPTIONS.find(m => m.key === metricKey)?.label || metricKey;
   const sortedModels = [...models].sort((a, b) => avgRanks[a] - avgRanks[b]);
+  const chance = CHANCE_SCORE[metricKey];
 
   const plotData: Data[] = [
     {
@@ -486,7 +536,17 @@ function RankingsView({ results, metricSet, metricKey }: RankingsViewProps) {
         config={{ responsive: true }}
       />
 
-      <TableContainer component={Paper} variant="outlined" sx={{ mt: 2, maxWidth: 500 }}>
+      <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
+        Ties share the average of their ranks, and a model wins a {unit === 'tasks' ? 'task' : 'pair'} when
+        its score is the best one (ties share the win).{' '}
+        {chance !== undefined
+          ? `A model whose run is unsupported or failed counts as chance level (${metricLabel} ${chance}) on that ${
+              unit === 'tasks' ? 'task' : 'pair'
+            }, rather than being left out.`
+          : `${metricLabel} has no fixed chance level, so unsupported and failed runs are left out of this ranking.`}
+      </Typography>
+
+      <TableContainer component={Paper} variant="outlined" sx={{ mt: 2, maxWidth: 640 }}>
         <Table size="small">
           <TableHead>
             <TableRow>
@@ -497,6 +557,13 @@ function RankingsView({ results, metricSet, metricKey }: RankingsViewProps) {
               <TableCell align="center" sx={{ fontWeight: 700 }}>
                 Avg Rank
               </TableCell>
+              {chance !== undefined && (
+                <TableCell align="center" sx={{ fontWeight: 700 }}>
+                  <Tooltip title="Unsupported or failed runs, counted at chance level" arrow>
+                    <span>At chance (no metrics)</span>
+                  </Tooltip>
+                </TableCell>
+              )}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -515,6 +582,11 @@ function RankingsView({ results, metricSet, metricKey }: RankingsViewProps) {
                 <TableCell align="center" sx={{ fontFamily: 'monospace' }}>
                   {avgRanks[m].toFixed(2)}
                 </TableCell>
+                {chance !== undefined && (
+                  <TableCell align="center" sx={{ fontFamily: 'monospace' }}>
+                    {chanceCounts[m]}
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>
@@ -549,7 +621,14 @@ function PerTaskView({ results, metricSet }: PerTaskViewProps) {
     return <Typography color="textSecondary">No results match current filters.</Typography>;
   }
 
-  const models = taskResults.map(r => r.model).sort();
+  const withoutMetrics = taskResults
+    .map(r => ({ model: r.model, reason: noMetricsReason(r) }))
+    .filter(r => r.reason !== null)
+    .sort((a, b) => a.model.localeCompare(b.model));
+  const models = taskResults
+    .filter(r => noMetricsReason(r) === null)
+    .map(r => r.model)
+    .sort();
 
   const plotData: Data[] = METRIC_OPTIONS.map(metric => ({
     x: models,
@@ -595,6 +674,16 @@ function PerTaskView({ results, metricSet }: PerTaskViewProps) {
         useResizeHandler
         config={{ responsive: true }}
       />
+
+      {withoutMetrics.length > 0 && (
+        <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
+          No metrics:{' '}
+          {withoutMetrics
+            .map(r => `${r.model} (${r.reason === 'unsupported' ? 'unsupported' : 'failed'})`)
+            .join(', ')}
+          .
+        </Typography>
+      )}
     </Box>
   );
 }
@@ -648,7 +737,8 @@ function BenchmarkInner({ datasetFilter, modelFilter, taskFilter }: BenchmarkPlo
     );
   }
 
-  const resultCount = filtered.length;
+  const noMetricsCount = filtered.filter(r => noMetricsReason(r) !== null).length;
+  const resultCount = filtered.length - noMetricsCount;
   const modelCount = new Set(filtered.map(r => r.model)).size;
   const taskCount = new Set(filtered.map(r => r.task)).size;
 
@@ -661,6 +751,7 @@ function BenchmarkInner({ datasetFilter, modelFilter, taskFilter }: BenchmarkPlo
       <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
         {resultCount} results across {modelCount} models and {taskCount} tasks
         {dataset ? ` on ${dataset}` : ''}
+        {noMetricsCount > 0 ? `, plus ${noMetricsCount} runs without metrics (unsupported or failed)` : ''}
       </Typography>
 
       <FilterBar

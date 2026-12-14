@@ -21,4 +21,8 @@ MEDS-formatted datasets. Use the views below to explore results:
 - **Model Rankings** — see which models win most often across tasks
 - **Per-Task Detail** — drill into a specific task to compare all metrics
 
+Some runs have no metrics: the model does not support the task (**n/a**), or the run **failed**. The views show
+them as such, and the rankings count them at chance level (an AUROC of 0.5), so that skipping a task never
+improves a model's rank. Metrics without a fixed chance level (average precision, F1, accuracy) leave them out.
+
 <BenchmarkPlot />

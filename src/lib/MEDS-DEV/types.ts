@@ -167,6 +167,19 @@ export interface Result {
   subjects_equally_weighted?: Metrics;
 }
 
+/**
+ * MEDS-DEV's optional `status` block, for a run that did not simply succeed (see MEDS-DEV's
+ * `src/MEDS_DEV/results/README.md`). `unsupported` and `failed` runs carry no metrics (`result` is `{}`).
+ */
+export interface RunStatus {
+  /** The model does not support this task or dataset, so it was not run (not a bug). */
+  unsupported?: boolean;
+  /** The run broke: a bug, a crash, or running out of time or memory. */
+  failed?: boolean;
+  /** Whether training converged; `false` with metrics means "read with care". */
+  converged?: boolean;
+}
+
 // TODO: Offload to a MEDS-DEV type package
 export interface BenchmarkEntry {
   dataset: string;
@@ -175,6 +188,7 @@ export interface BenchmarkEntry {
   timestamp: string;
   result: Result;
   version: string;
+  status?: RunStatus;
 }
 
 export interface BenchmarkEntryWithId extends BenchmarkEntry {
