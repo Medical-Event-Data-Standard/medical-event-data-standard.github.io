@@ -159,7 +159,7 @@ const config: Config = {
           label: 'Ecosystem',
         },
         {
-          href: 'https://mcdermotthealthai.github.io/MEDS-DEV-Website/',
+          href: 'https://mcdermotthealthai.github.io/MEDS-DEV/',
           position: 'left',
           label: 'MEDS-DEV',
         },
