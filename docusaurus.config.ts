@@ -159,8 +159,7 @@ const config: Config = {
           label: 'Ecosystem',
         },
         {
-          type: 'docSidebar',
-          sidebarId: 'medsDevSidebar',
+          href: 'https://mcdermotthealthai.github.io/MEDS-DEV/',
           position: 'left',
           label: 'MEDS-DEV',
         },
