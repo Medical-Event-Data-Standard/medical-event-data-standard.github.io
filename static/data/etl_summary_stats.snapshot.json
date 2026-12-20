@@ -1954,6 +1954,131 @@
       "problem": null
     },
     {
+      "id": "rvandewater/brateca_meds/tests/regression/full_summary_stats.json",
+      "host": "etl",
+      "githubRepo": "rvandewater/BRATECA_MEDS",
+      "path": "tests/regression/full_summary_stats.json",
+      "label": "BRATECA",
+      "variant": "full",
+      "extractedAt": "2026-12-20T12:18:34.451692",
+      "schemaVersion": 3,
+      "toolVersion": "0.1.0",
+      "dataset": {
+        "name": "BRATECA",
+        "version": "1.0:0.0.1.dev9+gd560695fd",
+        "etlName": "MEDS_transforms",
+        "etlVersion": "0.7.4",
+        "medsVersion": "0.4.1"
+      },
+      "minCellSize": 20,
+      "stats": {
+        "counts": {
+          "subjects": 52995,
+          "events": 6818849,
+          "uniqueCodes": 6301,
+          "subjectsWithBirth": 52995,
+          "subjectsWithDeath": 2207,
+          "subjectsWithStatic": 52995,
+          "numericValues": 5890197
+        },
+        "checks": {
+          "emptyCodes": 0,
+          "nullCodes": 0,
+          "nullSubjectIds": 0,
+          "nanValues": 0,
+          "infiniteValues": 0
+        },
+        "perSubject": {
+          "events": {
+            "suppressed": false,
+            "n": 52995,
+            "mean": 128.67,
+            "p5": 9,
+            "p25": 14,
+            "p50": 32,
+            "p75": 90,
+            "p95": 584
+          },
+          "uniqueCodes": {
+            "suppressed": false,
+            "n": 52995,
+            "mean": 29.62,
+            "p5": 9,
+            "p25": 13,
+            "p50": 20,
+            "p75": 41,
+            "p95": 75
+          },
+          "spanDays": {
+            "suppressed": false,
+            "n": 52995,
+            "mean": 18472,
+            "p5": 7560.6,
+            "p25": 12828.3,
+            "p50": 18472.4,
+            "p75": 24164.6,
+            "p95": 29817.5
+          },
+          "eventsPerDay": {
+            "suppressed": false,
+            "n": 52995,
+            "mean": 28.464,
+            "p5": 1.28539,
+            "p25": 8.91781,
+            "p50": 16.8033,
+            "p75": 32.4123,
+            "p95": 101.627
+          },
+          "followUpDays": {
+            "suppressed": false,
+            "n": 52995,
+            "mean": 14.701,
+            "p5": 0.180634,
+            "p25": 0.486111,
+            "p50": 1.97149,
+            "p75": 7.98902,
+            "p95": 90.0435
+          },
+          "ageYears": {
+            "suppressed": false,
+            "n": 52995,
+            "mean": 50.518,
+            "p5": 20.6849,
+            "p25": 35.1067,
+            "p50": 50.5631,
+            "p75": 66.1387,
+            "p95": 81.6095
+          }
+        },
+        "codeMetadata": {
+          "present": true,
+          "codes": 6348,
+          "withDescription": 6348,
+          "dataCodesMissing": 0,
+          "metadataCodesUnused": 47
+        },
+        "concentration": {
+          "top10": 0.229652,
+          "top100": 0.757275,
+          "top1000": 0.981034,
+          "codesFor50": 34,
+          "codesFor90": 272,
+          "codesFor99": 1413
+        },
+        "ontology": {
+          "eventsMapped": 0,
+          "codesWithParents": 0,
+          "vocabularies": [],
+          "suppressed": null,
+          "mappedEvents": 0,
+          "noVocabularyEvents": 0,
+          "codesInMultipleVocabularies": 0
+        }
+      },
+      "problem": null,
+      "caveat": null
+    },
+    {
       "id": "ji-ch01/k-mimic-meds/meds_summary_stats.json",
       "host": "etl",
       "githubRepo": "ji-ch01/K-MIMIC-MEDS",

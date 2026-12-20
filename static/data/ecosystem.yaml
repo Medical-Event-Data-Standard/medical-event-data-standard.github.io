@@ -323,7 +323,7 @@ dataset_etls:
         github_repo: 'rvandewater/MC_MED_MEDS'
         data_repository_url: 'https://physionet.org/content/mc-med/1.0.1/'
       - name: 'BRATECA'
-        description: 'Converts BRATECA, the admissions of adults with a prescription at 10 Brazilian hospitals, with their laboratory results, prescriptions and pharmacist interventions, into MEDS (one subject per patient).'
+        description: 'Converts BRATECA, adult admissions with prescriptions at 10 Brazilian hospitals, into MEDS, with one subject per patient.'
         demo_available: false
         github_repo: 'rvandewater/BRATECA_MEDS'
         data_repository_url: 'https://physionet.org/content/brateca/1.1/'
