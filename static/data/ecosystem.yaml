@@ -322,6 +322,11 @@ dataset_etls:
         pypi_name: 'MC-MED-MEDS'
         github_repo: 'rvandewater/MC_MED_MEDS'
         data_repository_url: 'https://physionet.org/content/mc-med/1.0.1/'
+      - name: 'BRATECA'
+        description: 'Converts BRATECA, adult admissions with prescriptions at 10 Brazilian hospitals, into MEDS, with one subject per patient.'
+        demo_available: false
+        github_repo: 'rvandewater/BRATECA_MEDS'
+        data_repository_url: 'https://physionet.org/content/brateca/1.1/'
       - name: 'K-MIMIC (synthetic)'
         description: 'Converts Synthetic K-MIMIC (SYN-ICU), synthetic ICU data generated from Seoul National University Hospital records, into MEDS.'
         demo_available: false

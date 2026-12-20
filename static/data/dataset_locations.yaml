@@ -226,4 +226,12 @@ locations:
       "The study was conducted in Zigong Fourth People's Hospital, Sichuan, China". Coordinates of Zigong from Wikipedia
       (looked up once, 2026-11-10).
 
-unplaced: []
+unplaced:
+  - datasets: [BRATECA]
+    reason: >-
+      Ten hospitals in two Brazilian states, which the documentation does not name (BRATECA replaced hospital and ward
+      names to prevent their identification).
+    source: https://physionet.org/content/brateca/1.1/
+    note: >-
+      "...over 70,000 admissions from 10 hospitals in two Brazilian states"; the paper (Consoli et al., LREC 2022,
+      section 4.2) says ward names were replaced with generated labels "to better prevent hospital identification".
