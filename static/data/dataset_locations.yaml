@@ -243,4 +243,17 @@ locations:
       section 4.2) says ward names were replaced with generated labels "to better prevent hospital identification".
       Coordinates: 14°S 53°W, Wikidata Q155 coordinate location (P625), looked up 2026-12-21.
 
+  - institution: Hospital Clinic de Barcelona
+    openalex: I4210115097
+    city: Barcelona
+    country: ES
+    latitude: 41.38879
+    longitude: 2.15899
+    datasets:
+      - label: HCB-WDD
+        source: https://physionet.org/content/barcelona-ward-deterioration/1.0/
+    note: >-
+      "The dataset is derived from the Hospital Clinic de Barcelona (HCB) DataNeX warehouse." OpenAlex: Hospital Clínic
+      de Barcelona (looked up 2026-12-23).
+
 unplaced: []
