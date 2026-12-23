@@ -327,6 +327,12 @@ dataset_etls:
         demo_available: false
         github_repo: 'rvandewater/BRATECA_MEDS'
         data_repository_url: 'https://physionet.org/content/brateca/1.1/'
+      - name: 'HCB-WDD'
+        description: 'Converts HCB-WDD, general-ward stays of adults admitted to Hospital Clinic de Barcelona in 2022, for studying deterioration, into MEDS.'
+        demo_available: false
+        pypi_name: 'HCB-WDD-MEDS'
+        github_repo: 'rvandewater/HCB_WDD_MEDS'
+        data_repository_url: 'https://physionet.org/content/barcelona-ward-deterioration/1.0/'
       - name: 'K-MIMIC (synthetic)'
         description: 'Converts Synthetic K-MIMIC (SYN-ICU), synthetic ICU data generated from Seoul National University Hospital records, into MEDS.'
         demo_available: false

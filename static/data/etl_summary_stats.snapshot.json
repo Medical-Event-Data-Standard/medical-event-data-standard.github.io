@@ -2079,6 +2079,136 @@
       "caveat": null
     },
     {
+      "id": "rvandewater/hcb_wdd_meds/tests/regression/full_summary_stats.json",
+      "host": "etl",
+      "githubRepo": "rvandewater/HCB_WDD_MEDS",
+      "path": "tests/regression/full_summary_stats.json",
+      "label": "HCB-WDD",
+      "variant": "full",
+      "extractedAt": "2026-12-23T12:16:22.501551",
+      "schemaVersion": 3,
+      "toolVersion": "0.1.0",
+      "dataset": {
+        "name": "HCB-WDD",
+        "version": "1.0:0.0.1.dev1+g231ff5012.d20261223",
+        "etlName": "MEDS_transforms",
+        "etlVersion": "0.7.4",
+        "medsVersion": "0.4.2"
+      },
+      "minCellSize": 20,
+      "stats": {
+        "counts": {
+          "subjects": 17457,
+          "events": 14504703,
+          "uniqueCodes": 2240,
+          "subjectsWithBirth": 0,
+          "subjectsWithDeath": 2521,
+          "subjectsWithStatic": 17457,
+          "numericValues": 12250300
+        },
+        "checks": {
+          "emptyCodes": 0,
+          "nullCodes": 0,
+          "nullSubjectIds": 0,
+          "nanValues": 0,
+          "infiniteValues": 0
+        },
+        "perSubject": {
+          "events": {
+            "suppressed": false,
+            "n": 17457,
+            "mean": 830.9,
+            "p5": 41,
+            "p25": 161,
+            "p50": 346,
+            "p75": 871,
+            "p95": 3052.2
+          },
+          "uniqueCodes": {
+            "suppressed": false,
+            "n": 17457,
+            "mean": 84.46,
+            "p5": 20,
+            "p25": 50,
+            "p50": 77,
+            "p75": 112,
+            "p95": 183
+          },
+          "spanDays": {
+            "suppressed": false,
+            "n": 17457,
+            "mean": 66.99,
+            "p5": 1.00694,
+            "p25": 2.49939,
+            "p50": 6.65208,
+            "p75": 28.8708,
+            "p95": 415.484
+          },
+          "eventsPerDay": {
+            "suppressed": false,
+            "n": 17457,
+            "mean": 69.94,
+            "p5": 6.40342,
+            "p25": 35.3684,
+            "p50": 58.5246,
+            "p75": 87.9222,
+            "p95": 179.436
+          },
+          "followUpDays": {
+            "suppressed": false,
+            "n": 17457,
+            "mean": 26.79,
+            "p5": 1,
+            "p25": 2.28363,
+            "p50": 5.83333,
+            "p75": 17.505,
+            "p95": 160.772
+          },
+          "ageYears": {
+            "suppressed": true,
+            "n": 0
+          }
+        },
+        "codeMetadata": {
+          "present": true,
+          "codes": 2240,
+          "withDescription": 2240,
+          "dataCodesMissing": 0,
+          "metadataCodesUnused": 0
+        },
+        "concentration": {
+          "top10": 0.504344,
+          "top100": 0.922373,
+          "top1000": 0.999325,
+          "codesFor50": 10,
+          "codesFor90": 86,
+          "codesFor99": 294
+        },
+        "ontology": {
+          "eventsMapped": 0.356431,
+          "codesWithParents": 0.539286,
+          "vocabularies": [
+            {
+              "name": "ICD10CM",
+              "events": 13071,
+              "recognized": true
+            },
+            {
+              "name": "LOINC",
+              "events": 5156860,
+              "recognized": true
+            }
+          ],
+          "suppressed": null,
+          "mappedEvents": 5169931,
+          "noVocabularyEvents": 0,
+          "codesInMultipleVocabularies": 0
+        }
+      },
+      "problem": null,
+      "caveat": null
+    },
+    {
       "id": "ji-ch01/k-mimic-meds/meds_summary_stats.json",
       "host": "etl",
       "githubRepo": "ji-ch01/K-MIMIC-MEDS",
